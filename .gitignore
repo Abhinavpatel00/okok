@@ -1,0 +1,27 @@
+# Build artifacts
+/build/
+/*.o
+/*.d
+*.so
+
+# Binaries and packages
+/dawnlings
+/dawnlings.apk
+/dawnlings.apk.idsig
+
+# Compile commands database
+/compile_commands.json
+
+# Cache
+/.cache/
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
