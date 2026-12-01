@@ -41,6 +41,9 @@ CFLAGS="-std=c11 -D_GNU_SOURCE -O2 -fPIC -Wall -Wextra -Werror -fno-strict-alias
 if [ "${VK_VALIDATION:-0}" = "1" ]; then
     CFLAGS="$CFLAGS -DDAWN_VK_VALIDATION"
 fi
+if [ "${DAWN_PROFILE:-0}" = "1" ]; then
+    CFLAGS="$CFLAGS -DDAWN_PROFILE"
+fi
 INC="-Isrc -Iexternal -I$OUT -I$MUGFX/mobile -I$(dirname "$GLUE") -I$MUGFX/desktop/external/vulkan/include -I$MUGFX/desktop/external/mu_lib"
 LDFLAGS="-Wl,--no-undefined -Wl,--fatal-warnings -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
 

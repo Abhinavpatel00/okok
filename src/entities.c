@@ -422,8 +422,16 @@ void entities_draw_world(const Entities *e, const Physics *ph, const Assets *as,
 
     if (layer == 0 || layer == 2) {
         bool want_fg = (layer == 2);
+        float depth = want_fg ? 1.28f : 0.55f;
+        float parallax_x0 = cam_x * depth - view_w * 0.8f - 640.0f;
+        float parallax_x1 = cam_x * depth + view_w * 0.8f + 640.0f;
+        float parallax_y0 = cam_y - view_h * 0.9f - 640.0f;
+        float parallax_y1 = cam_y + view_h * 0.9f + 640.0f;
         for (uint32_t i = 0; i < e->bg_count; i++) {
             if (e->bg_items[i].fg != want_fg) continue;
+            float radius = e->bg_items[i].s * 640.0f;
+            if (e->bg_items[i].x + radius < parallax_x0 || e->bg_items[i].x - radius > parallax_x1 ||
+                e->bg_items[i].y + radius < parallax_y0 || e->bg_items[i].y - radius > parallax_y1) continue;
             const AtlasSprite *sp = assets_find(as, e->bg_items[i].spr);
             float tr = want_fg ? 0.16f : 0.72f;
             float tg = want_fg ? 0.12f : 0.70f;

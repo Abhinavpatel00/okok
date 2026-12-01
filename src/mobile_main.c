@@ -23,6 +23,14 @@
 #define LOGI(...) ((void)__android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__))
 #define LOGE(...) ((void)__android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__))
 
+#ifdef DAWN_PROFILE
+#define PROFILE_BEGIN(g, name) profile_begin((g), (name))
+#define PROFILE_END(g) profile_end((g))
+#else
+#define PROFILE_BEGIN(g, name) ((void)0)
+#define PROFILE_END(g) ((void)0)
+#endif
+
 #ifdef DAWN_VK_VALIDATION
 #define ENABLE_VK_VALIDATION true
 #else
@@ -362,7 +370,10 @@ static bool build_app(App *app) {
         .height = h,
         .enable_validation = ENABLE_VK_VALIDATION,
         .vsync = true,
-        .enable_async_frames = false,
+        .enable_async_frames = true,
+    #ifdef DAWN_PROFILE
+        .enable_graphics_profiler = true,
+    #endif
         .size_of_staging_pool = 16u << 20, // level SDF uploads (~11 MB) exceed the 8 MiB default
         .initial_pipeline_cache = { pc_buf, (uint32_t)pc_sz },
     });
@@ -386,7 +397,7 @@ static bool build_app(App *app) {
     app->samp_rep  = sampler_linear_repeat(app->g);
 
     app->color_rt = image_create(app->g, &(ImageDesc){
-        .name = "color", .format = FMT_RGBA16F,
+        .name = "color", .frame_shift = 1, .format = FMT_RGBA16F,
         .usage = IMG_ATTACH | IMG_SAMPLED,
     });
     app->bloom_rt = image_create(app->g, &(ImageDesc){
@@ -735,6 +746,24 @@ static void draw_frame(App *app) {
         if (gpu_error(app->g)[0]) LOGE("frame_begin error: %s", gpu_error(app->g));
         return;
     }
+#ifdef DAWN_PROFILE
+    static double profile_log_at;
+    GpuProfileResult profile_result;
+    if (gpu_profile_result(app->g, &profile_result) && now_s() >= profile_log_at) {
+        FrameStats stats = frame_stats(app->g);
+        LOGI("profile frame=%llu cpu=%.2f gpu=%.2f waits(queue=%llu fence=%llu) scopes=%u",
+             (unsigned long long)profile_result.frame_id, profile_result.frame_cpu_ms,
+             profile_result.frame_gpu_ms,
+             (unsigned long long)stats.waits.queue_idle_calls,
+             (unsigned long long)stats.waits.frame_fence_calls, profile_result.scope_count);
+        for (uint32_t i = 0; i < profile_result.scope_count; ++i) {
+            GpuProfileScope *scope = &profile_result.scopes[i];
+            LOGI("profile scope=%s cpu=%.2f gpu=%.2f valid=%d", scope->name,
+                 scope->cpu_ms, scope->gpu_ms, scope->gpu_valid ? 1 : 0);
+        }
+        profile_log_at = now_s() + 1.0;
+    }
+#endif
     GpuInfo info = gpu_info(app->g);
     world_upload_wake(app->g, &app->world);
 
@@ -925,11 +954,12 @@ static void draw_frame(App *app) {
     } MobilePush;
 
     // ---- PASS 1: SCENE ----
+    PROFILE_BEGIN(app->g, "scene");
     Pass *p = begin_pass(app->g, &(PassDesc){
         .name = "scene",
         .pipe = app->pipe_sky,
         .state = app->st_opaque,
-        .width = info.width, .height = info.height,
+        .width = MU_MAX(info.width >> 1, 1u), .height = MU_MAX(info.height >> 1, 1u),
         .colors = { attach_clear(app->color_rt, 0, 0, 0, 1) },
         .color_count = 1,
         .images = {
@@ -987,12 +1017,16 @@ static void draw_frame(App *app) {
     bind_pipe(p, app->pipe_water);
     draw(p, BYTE_SPAN(mp), 3, 1);
     end_pass(p);
+    PROFILE_END(app->g);
 
     // ---- PASS 2: BLOOM PYRAMID ----
+    PROFILE_BEGIN(app->g, "bloom");
     uint32_t bloom_levels = MU_MIN(BLOOM_LEVELS, 32u - mu_leading_zeroes_u32(MU_MAX(MU_MAX(info.width, info.height) >> 1, 1u)));
     for (uint32_t i = 0; i < bloom_levels; i++) {
         ImageSub src = i ? SUB_MIP(app->bloom_rt, (uint16_t)(i - 1u), 1) : SUB(app->color_rt);
-        uint32_t sw = MU_MAX(info.width >> i, 1u), sh = MU_MAX(info.height >> i, 1u);
+        uint32_t source_shift = i ? i : 1u;
+        uint32_t sw = MU_MAX(info.width >> source_shift, 1u);
+        uint32_t sh = MU_MAX(info.height >> source_shift, 1u);
         /* bloom_rt is frame_shift 1, so mip i is half the frame shifted by i */
         uint32_t tw = MU_MAX(info.width >> (i + 1), 1u), th = MU_MAX(info.height >> (i + 1), 1u);
         MobilePush bp = {
@@ -1035,8 +1069,10 @@ static void draw_frame(App *app) {
         draw(p, BYTE_SPAN(bp), 3, 1);
         end_pass(p);
     }
+    PROFILE_END(app->g);
 
     // ---- PASS 3: COMPOSITE + UI OVERLAY ----
+    PROFILE_BEGIN(app->g, "composite");
     Format ffmt = frame_format(app->g);
     uint32_t is_srgb = (ffmt == FMT_RGBA8_SRGB || ffmt == FMT_BGRA8_SRGB) ? 1u : 0u;
     MobilePush cp = {
@@ -1080,6 +1116,7 @@ static void draw_frame(App *app) {
         draw(p, BYTE_SPAN(up), 6, sp_uit1 - sp_uit0);
     }
     end_pass(p);
+    PROFILE_END(app->g);
     frame_end(app->g);
     if (gpu_error(app->g)[0]) {
         static bool logged_post = false;
