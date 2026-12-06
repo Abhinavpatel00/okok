@@ -9,7 +9,6 @@
 [[vk::binding(3, 0)]] Texture2D         g_t3; // sdf2
 [[vk::binding(4, 0)]] Texture2D         g_t4; // sdf3
 [[vk::binding(5, 0)]] Texture2D         g_t5; // pal
-[[vk::binding(6, 0)]] Texture2D         g_t6; // wake
 [[vk::binding(7, 0)]] Texture2D         g_t7; // marks / sprite_atlas / font
 
 [[vk::binding(0, 1)]] SamplerState      g_samp_lin;
@@ -116,40 +115,8 @@ float4 sample_marks(float2 p, float sz) {
     return g_t7.SampleLevel(g_samp_rep, p / sz, 0.0);
 }
 
-float3 wake_mix_lite(float3 col, float2 wp) {
-    float2 wuv = float2((wp.x - g_fd.world_dim.x) / g_fd.world_dim.y, wp.y / 2688.0);
-    float wk = g_t6.SampleLevel(g_samp_lin, wuv, 0.0).r;
-    float wv = smoothstep(0.45, 0.55, wk);
-    if (wv >= 0.998) return col * g_fd.tint_night.rgb;
-    if (wv <= 0.002) return dusk_map(col);
-    return lerp(dusk_map(col), col * g_fd.tint_night.rgb, wv);
-}
-
 float paper_shade(float4 pa, float4 pb) {
     return 1.0 + (pa.r - 0.5) * 0.14 + (pa.g - 0.5) * 0.18 + (pb.b - 0.5) * 0.08;
-}
-
-float3 dusk_map(float3 c) {
-    float l = dot(c, float3(0.299, 0.587, 0.114));
-    float3 r = lerp(g_fd.dusk[0].rgb, g_fd.dusk[1].rgb, smoothstep(0.05, 0.38, l));
-    r = lerp(r, g_fd.dusk[2].rgb, smoothstep(0.32, 0.66, l));
-    r = lerp(r, g_fd.dusk[3].rgb, smoothstep(0.62, 0.98, l));
-    return r;
-}
-
-float3 wake_mix(float3 col, float2 wp, float4 pa, float4 pb) {
-    float2 wuv = float2((wp.x - g_fd.world_dim.x) / g_fd.world_dim.y, wp.y / 2688.0);
-    float wk = g_t6.SampleLevel(g_samp_lin, wuv, 0.0).r;
-    float wn = wk + (pa.a - 0.5) * 0.08 + (pb.b - 0.5) * 0.06;
-    float wv = smoothstep(0.45, 0.55, wn);
-    if (wv >= 0.998) col *= g_fd.tint_night.rgb;
-    else if (wv <= 0.002) col = dusk_map(col);
-    else col = lerp(dusk_map(col), col * g_fd.tint_night.rgb, wv);
-    if (wv > 0.002 && wv < 0.998) {
-        float frontier = (1.0 - smoothstep(0.0, 0.045, abs(wn - 0.5))) * smoothstep(0.26, 0.58, pa.a) * g_fd.world_dim.w;
-        col = lerp(col, float3(1.0, 0.96, 0.78), frontier * 0.85);
-    }
-    return col;
 }
 
 void sdf_chunk_uv(float2 wp, out int ci, out float2 uv) {
@@ -392,7 +359,7 @@ float4 fs_back(ScreenOut i) : SV_Target0 {
     }
     col *= 1.0 - 0.36 * shW;
     col *= paper_shade(pa, pb);
-    col = wake_mix(col, p, pa, pb);
+    col *= g_fd.tint_night.rgb;
     return float4(col * alpha, alpha);
 }
 
@@ -424,7 +391,7 @@ float4 fs_terrain(ScreenOut i) : SV_Target0 {
         float vein = smoothstep(0.40, 0.72, mk.b) * (0.5 + 0.5 * sin(-d * 0.032 + p.x * 0.004 + pa.a * 3.0));
         float3 col = lerp(pal4, pal7, mk.r * 0.14 + vein * 0.28);
         col *= paper_shade(pa, pb);
-        col = wake_mix(col, p, pa, pb);
+        col *= g_fd.tint_night.rgb;
         return float4(col * alpha, alpha);
     }
 
@@ -501,7 +468,7 @@ float4 fs_terrain(ScreenOut i) : SV_Target0 {
     }
 
     col *= paper_shade(pa, pb);
-    col = wake_mix(col, p, pa, pb);
+    col *= g_fd.tint_night.rgb;
 
     float ink_edge = 1.0 - smoothstep(0.5, 2.6, depth);
     col = lerp(col, float3(0.018, 0.008, 0.042), ink_edge * 0.85);
@@ -536,7 +503,7 @@ float4 fs_water(ScreenOut i) : SV_Target0 {
     col = lerp(col, g_fd.water_col[2].rgb, ripm * 0.32);
 
     col *= paper_shade(pa, pb);
-    col = wake_mix(col, p, pa, pb);
+    col *= g_fd.tint_night.rgb;
     float alpha = a * lerp(0.48, 0.64, smoothstep(0.0, 380.0, depth));
     alpha = max(alpha, a * crest * 0.92);
     return float4(col * alpha, alpha);
@@ -594,11 +561,7 @@ float4 fs_sprite(SpriteOut i) : SV_Target0 {
 
     float3 c = min(t.rgb / max(t.a, 0.015), float3(1.5, 1.5, 1.5)) * i.color.rgb;
     if (push.u0 == 0u && i.fx.x < 1.5) {
-        if (i.fx.x < 0.0) {
-            c = wake_mix_lite(c, i.world);
-        } else {
-            c = lerp(dusk_map(c), c * g_fd.tint_night.rgb, saturate(i.fx.x));
-        }
+        c *= g_fd.tint_night.rgb;
     }
     if (g_fd.pad1 == 1u && push.u0 == 0u) {
         float2 du = ddx(i.uv * 2048.0);
@@ -728,10 +691,6 @@ float4 fs_composite(ScreenOut i) : SV_Target0 {
     float3 x = col * 1.02;
     col = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);
     col = saturate(col);
-
-    float2 c = i.uv - 0.5;
-    float vig = smoothstep(0.9216, 0.1156, dot(c, c));
-    col *= lerp(0.84, 1.0, vig);
 
     if (push.u2 == 0u) col = saturate(1.12 * sqrt(col) - 0.12 * col);
     return float4(col, 1.0);

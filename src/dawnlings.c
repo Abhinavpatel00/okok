@@ -976,6 +976,9 @@ void world_upload_pal(Gpu *g, World *w) {
 }
 
 void world_upload_wake(Gpu *g, World *w, float dt, bool force) {
+#ifdef DAWN_MOBILE
+    (void)g; (void)w; (void)dt; (void)force; return;
+#else
     if (!g) return;
     ensure_gpu_images(g, w);
     w->wake_timer += dt;
@@ -985,6 +988,7 @@ void world_upload_wake(Gpu *g, World *w, float dt, bool force) {
     upload_end(g, u);
     w->wake_dirty = false;
     w->wake_timer = 0.0f;
+#endif
 }
 
 void world_shift_window(World *w) {
@@ -1014,6 +1018,9 @@ void world_shift_window(World *w) {
 }
 
 bool world_stamp_wake(World *w, float x, float y, float r, float soft) {
+#ifdef DAWN_MOBILE
+    (void)w; (void)x; (void)y; (void)r; (void)soft; return false;
+#else
     uint32_t c = w->wake_cell, W = w->wake_w, H = w->wake_h;
     float lx = x - w->win_x0;
     int i0 = MU_CLAMP((int)floorf((lx - r) / (float)c), 0, (int)W - 1);
@@ -1038,6 +1045,7 @@ bool world_stamp_wake(World *w, float x, float y, float r, float soft) {
     }
     if (changed) w->wake_dirty = true;
     return changed;
+#endif
 }
 
 float world_wake_at(const World *w, float x, float y) {
@@ -6343,7 +6351,6 @@ static void draw_frame(App *app) {
     FgImage  fg_atlas = fg_import(app->fg, app->as.atlas_img);
     FgImage  fg_font  = fg_import(app->fg, app->as.font_img);
     FgImage  fg_pal   = fg_import(app->fg, app->world.pal_tex);
-    FgImage  fg_wake  = fg_import(app->fg, app->world.wake_tex);
     FgImage  fg_sdf0  = fg_import(app->fg, app->world.sdf_chunks[s0]);
     FgImage  fg_sdf1  = fg_import(app->fg, app->world.sdf_chunks[s1]);
     FgImage  fg_sdf2  = fg_import(app->fg, app->world.sdf_chunks[s2]);
@@ -6356,7 +6363,7 @@ static void draw_frame(App *app) {
     FG_PASS(app->fg, p, .name = "scene", .pipe = app->pipe_sky, .state = app->st_opaque,
             .colors  = { rt_clear(fg_col, 0, 0, 0, 1) },
             .images  = { tex(fg_sdf0), tex(fg_sdf1), tex(fg_sdf2), tex(fg_sdf3),
-                         tex(fg_pal), tex(fg_wake), tex(fg_paper), tex(fg_marks), tex(fg_atlas) },
+                         tex(fg_pal), tex(fg_paper), tex(fg_marks), tex(fg_atlas) },
             .buffers = { ubo_stages(fg_fbuf, STAGE_FRAGMENT),
                          { .buffer = fg_fbuf, .access = FG_READ_VERTEX, .stages = STAGE_VERTEX_INPUT },
                          { .buffer = fg_qidx, .access = FG_READ_INDEX,  .stages = STAGE_VERTEX_INPUT } }) {
@@ -6369,7 +6376,6 @@ static void draw_frame(App *app) {
         fg_bind_tex_at(app->fg, p, 3, fg_sdf2);
         fg_bind_tex_at(app->fg, p, 4, fg_sdf3);
         fg_bind_tex_at(app->fg, p, 5, fg_pal);
-        fg_bind_tex_at(app->fg, p, 6, fg_wake);
         fg_bind_tex_at(app->fg, p, 7, fg_marks);
 
         draw_push(p, base_mp, 3, 1);
@@ -6463,7 +6469,7 @@ static void draw_frame(App *app) {
     cp.u2 = is_srgb;
     FG_PASS(app->fg, p, .name = "composite", .pipe = app->pipe_comp, .state = app->st_opaque,
             .colors  = { rt_write(fg_swap) },
-            .images  = { tex(fg_col), tex(fg_bloom), tex(fg_wake), tex(fg_atlas), tex(fg_font) },
+            .images  = { tex(fg_col), tex(fg_bloom), tex(fg_atlas), tex(fg_font) },
             .buffers = { ubo_stages(fg_fbuf, STAGE_FRAGMENT),
                          { .buffer = fg_fbuf, .access = FG_READ_VERTEX, .stages = STAGE_VERTEX_INPUT },
                          { .buffer = fg_qidx, .access = FG_READ_INDEX,  .stages = STAGE_VERTEX_INPUT } }) {
@@ -6472,7 +6478,6 @@ static void draw_frame(App *app) {
         fg_bind_sampler_at(p, 1, app->samp_rep);
         fg_bind_tex_at(app->fg, p, 0, fg_col);
         fg_bind_tex_at(app->fg, p, 1, fg_bloom);
-        fg_bind_tex_at(app->fg, p, 6, fg_wake);
         draw_push(p, cp, 3, 1);
 
         if (sp_uis1 > sp_uis0 || sp_uit1 > sp_uit0) {
@@ -6579,7 +6584,7 @@ static void draw_frame(App *app) {
                 .colors = { rt_load(fg_import(app->fg, app->color_rt)) },
                 .images = { tex(fg_import(app->fg, app->world.sdf_chunks[s0])), tex(fg_import(app->fg, app->world.sdf_chunks[s1])),
                             tex(fg_import(app->fg, app->world.sdf_chunks[s2])), tex(fg_import(app->fg, app->world.sdf_chunks[s3])),
-                            tex(fg_import(app->fg, app->as.paper_img)), tex(fg_import(app->fg, app->world.wake_tex)) },
+                            tex(fg_import(app->fg, app->as.paper_img)) },
                 .buffers = { ubo_stages(fg_buf(app->fg, fbuf), STAGE_FRAGMENT) }) {
             bind_uniform_buffer(p, ubo_fd);
             fg_bind_sampler_at(p, 0, app->samp_lin); fg_bind_sampler_at(p, 1, app->samp_rep);
@@ -6588,7 +6593,6 @@ static void draw_frame(App *app) {
             fg_bind_tex_at(app->fg, p, 2, fg_import(app->fg, app->world.sdf_chunks[s1]));
             fg_bind_tex_at(app->fg, p, 3, fg_import(app->fg, app->world.sdf_chunks[s2]));
             fg_bind_tex_at(app->fg, p, 4, fg_import(app->fg, app->world.sdf_chunks[s3]));
-            fg_bind_tex_at(app->fg, p, 6, fg_import(app->fg, app->world.wake_tex));
             draw_push(p, base_mp, 3, 1);
         }
         fg_execute(app->fg, NULL); gpu_wait_idle(app->g); d_wat = (now_s() - ts) * 1000.0;
@@ -6598,7 +6602,7 @@ static void draw_frame(App *app) {
                 .colors = { rt_load(fg_import(app->fg, app->color_rt)) },
                 .images = { tex(fg_import(app->fg, app->world.sdf_chunks[s0])), tex(fg_import(app->fg, app->world.sdf_chunks[s1])),
                             tex(fg_import(app->fg, app->world.sdf_chunks[s2])), tex(fg_import(app->fg, app->world.sdf_chunks[s3])),
-                            tex(fg_import(app->fg, app->world.pal_tex)), tex(fg_import(app->fg, app->world.wake_tex)),
+                            tex(fg_import(app->fg, app->world.pal_tex)),
                             tex(fg_import(app->fg, app->as.paper_img)), tex(fg_import(app->fg, app->as.marks_img)) },
                 .buffers = { ubo_stages(fg_buf(app->fg, fbuf), STAGE_FRAGMENT) }) {
             bind_uniform_buffer(p, ubo_fd);
@@ -6609,7 +6613,6 @@ static void draw_frame(App *app) {
             fg_bind_tex_at(app->fg, p, 3, fg_import(app->fg, app->world.sdf_chunks[s2]));
             fg_bind_tex_at(app->fg, p, 4, fg_import(app->fg, app->world.sdf_chunks[s3]));
             fg_bind_tex_at(app->fg, p, 5, fg_import(app->fg, app->world.pal_tex));
-            fg_bind_tex_at(app->fg, p, 6, fg_import(app->fg, app->world.wake_tex));
             fg_bind_tex_at(app->fg, p, 7, fg_import(app->fg, app->as.marks_img));
             draw_push(p, base_mp, 3, 1);
         }
@@ -6628,13 +6631,12 @@ static void draw_frame(App *app) {
         ts = now_s(); fg_begin(app->fg);
         FG_PASS(app->fg, p, .name = "t_cmp", .pipe = app->pipe_comp, .state = app->st_opaque,
                 .colors = { rt_write(fg_swapchain(app->fg, frame_image(app->g))) },
-                .images = { tex(fg_import(app->fg, app->color_rt)), tex(fg_import(app->fg, app->bloom_rt)), tex(fg_import(app->fg, app->world.wake_tex)) },
+                .images = { tex(fg_import(app->fg, app->color_rt)), tex(fg_import(app->fg, app->bloom_rt)) },
                 .buffers = { ubo_stages(fg_buf(app->fg, fbuf), STAGE_FRAGMENT) }) {
             bind_uniform_buffer(p, ubo_fd);
             fg_bind_sampler_at(p, 0, app->samp_lin); fg_bind_sampler_at(p, 1, app->samp_rep);
             fg_bind_tex_at(app->fg, p, 0, fg_import(app->fg, app->color_rt));
             fg_bind_tex_at(app->fg, p, 1, fg_import(app->fg, app->bloom_rt));
-            fg_bind_tex_at(app->fg, p, 6, fg_import(app->fg, app->world.wake_tex));
             draw_push(p, cp, 3, 1);
         }
         fg_execute(app->fg, NULL); gpu_wait_idle(app->g); d_cmp = (now_s() - ts) * 1000.0;
