@@ -18,7 +18,7 @@ echo "== 1/4 shaders (slangc -> SPIR-V -> spirv.h)"
 mkdir -p "$OUT/spv"
 ENTRIES="vs_screen fs_sky fs_back fs_terrain fs_water vs_sprite fs_sprite vs_blob fs_blob fs_bloom_prefilter fs_bloom_down fs_bloom_up fs_composite"
 for e in $ENTRIES; do
-    "$SLANGC" shaders/dawn_mobile.slang -target spirv -O2 -fvk-use-entrypoint-name -entry "$e" -o "$OUT/spv/$e.spv"
+    "$SLANGC" shaders/dawn_mobile.slang -target spirv -profile spirv_1_3 -O2 -fvk-use-entrypoint-name -entry "$e" -o "$OUT/spv/$e.spv"
 done
 python3 - "$OUT" $ENTRIES <<'PY'
 import os, sys
@@ -51,7 +51,7 @@ CC="$TC/aarch64-linux-android${API}-clang"
 rm -rf "$OUT/lib" "$OUT/assets" build/obj_apk
 mkdir -p "$OUT/lib/$ABI" "$OUT/assets/art" build/obj_apk
 
-for f in src/dawnlings.c "$MUGFX/mobile/vk_mobile.c"; do
+for f in src/dawnlings.c "$MUGFX/mobile/vk_mobile.c" "$MUGFX/mobile/fg_mobile.c"; do
     $CC $CFLAGS $INC -c -o "build/obj_apk/$(basename "$f" .c).o" "$f"
 done
 $CC -std=c11 -O2 -fPIC -I"$(dirname "$GLUE")" -c -o build/obj_apk/glue.o "$GLUE"

@@ -3,10 +3,17 @@
 #include "../../mugfx/mu_lib/mu/shaders/post.slang"
 #include "../../mugfx/mu_lib/mu/shaders/format.slang"
 
-[[vk::binding(0, 0)]] Texture2D         g_textures[];
-[[vk::binding(0, 1)]] SamplerState      g_samplers[];
-[[vk::binding(0, 3)]] ByteAddressBuffer g_ssbo;
+[[vk::binding(0, 0)]] Texture2D         g_t0; // paper / bloom_src / comp_col
+[[vk::binding(1, 0)]] Texture2D         g_t1; // sdf0 / comp_bloom
+[[vk::binding(2, 0)]] Texture2D         g_t2; // sdf1
+[[vk::binding(3, 0)]] Texture2D         g_t3; // sdf2
+[[vk::binding(4, 0)]] Texture2D         g_t4; // sdf3
+[[vk::binding(5, 0)]] Texture2D         g_t5; // pal
+[[vk::binding(6, 0)]] Texture2D         g_t6; // wake
+[[vk::binding(7, 0)]] Texture2D         g_t7; // marks / sprite_atlas / font
 
+[[vk::binding(0, 1)]] SamplerState      g_samp_lin;
+[[vk::binding(1, 1)]] SamplerState      g_samp_rep;
 struct FrameData {
     float4 cam;         // x, y, scale, tilt
     float4 view;        // res_x, res_y, base_scale, ref_y
@@ -46,7 +53,7 @@ struct FrameData {
     uint   pad1;
     uint   pad2;
 };
-[[vk::binding(0, 4)]] ConstantBuffer<FrameData> g_fd;
+[[vk::binding(1, 3)]] ConstantBuffer<FrameData> g_fd;
 
 struct SpriteRec {
     float4 pos_size;
@@ -65,6 +72,8 @@ struct BlobVert {
 
 struct MobilePush {
     float4 extra;
+    float4 cam;
+    float4 view;
     uint   u0;
     uint   u1;
     uint   u2;
@@ -88,21 +97,21 @@ ScreenOut vs_screen(uint vid : SV_VertexID) {
 }
 
 float4 sample_paper_a(float2 p) {
-    return g_textures[g_fd.paper_id].SampleLevel(g_samplers[g_fd.mirror_samp], p / 210.0, 0.0);
+    return g_t0.SampleLevel(g_samp_rep, p / 210.0, 0.0);
 }
 
 float4 sample_paper_b(float2 p) {
     float2 q = float2(p.x * 0.8 + p.y * 0.6, -p.x * 0.6 + p.y * 0.8);
-    return g_textures[g_fd.paper_id].SampleLevel(g_samplers[g_fd.mirror_samp], q / 620.0, 0.0);
+    return g_t0.SampleLevel(g_samp_rep, q / 620.0, 0.0);
 }
 
 float4 sample_marks(float2 p, float sz) {
-    return g_textures[g_fd.marks_id].SampleLevel(g_samplers[g_fd.mirror_samp], p / sz, 0.0);
+    return g_t7.SampleLevel(g_samp_rep, p / sz, 0.0);
 }
 
 float3 wake_mix_lite(float3 col, float2 wp) {
     float2 wuv = float2((wp.x - g_fd.world_dim.x) / g_fd.world_dim.y, wp.y / 2688.0);
-    float wk = g_textures[g_fd.wake_id].SampleLevel(g_samplers[g_fd.linear_samp], wuv, 0.0).r;
+    float wk = g_t6.SampleLevel(g_samp_lin, wuv, 0.0).r;
     float wv = smoothstep(0.45, 0.55, wk);
     return lerp(dusk_map(col), col * g_fd.tint_night.rgb, wv);
 }
@@ -121,8 +130,7 @@ float3 dusk_map(float3 c) {
 
 float3 wake_mix(float3 col, float2 wp, float4 pa, float4 pb) {
     float2 wuv = float2((wp.x - g_fd.world_dim.x) / g_fd.world_dim.y, wp.y / 2688.0);
-    float wk = g_textures[g_fd.wake_id].SampleLevel(
-        g_samplers[g_fd.linear_samp], wuv, 0.0).r;
+    float wk = g_t6.SampleLevel(g_samp_lin, wuv, 0.0).r;
     float wn = wk + (pa.a - 0.5) * 0.08 + (pb.b - 0.5) * 0.06;
     float wv = smoothstep(0.45, 0.55, wn);
     col = lerp(dusk_map(col), col * g_fd.tint_night.rgb, wv);
@@ -141,11 +149,10 @@ float2 sdf_sample(float2 wp) {
     int ci = clamp(int(floor(lx / 1024.0)), 0, 3);
     float chunk_x = lx - float(ci) * 1024.0 + 32.0;
     float2 uv = (float2(chunk_x, wp.y) / g_fd.world_dim.z + 0.5) / g_fd.grid_dim.xy;
-    SamplerState ls = g_samplers[g_fd.linear_samp];
-    if (ci == 0) return g_textures[g_fd.sdf_id0].SampleLevel(ls, uv, 0.0).rg;
-    if (ci == 1) return g_textures[g_fd.sdf_id1].SampleLevel(ls, uv, 0.0).rg;
-    if (ci == 2) return g_textures[g_fd.sdf_id2].SampleLevel(ls, uv, 0.0).rg;
-    return g_textures[g_fd.sdf_id3].SampleLevel(ls, uv, 0.0).rg;
+    if (ci == 0) return g_t1.SampleLevel(g_samp_lin, uv, 0.0).rg;
+    if (ci == 1) return g_t2.SampleLevel(g_samp_lin, uv, 0.0).rg;
+    if (ci == 2) return g_t3.SampleLevel(g_samp_lin, uv, 0.0).rg;
+    return g_t4.SampleLevel(g_samp_lin, uv, 0.0).rg;
 }
 
 // ---- 1. SKY & PARALLAX WATERCOLOR HILLS ----
@@ -305,11 +312,9 @@ float4 fs_back(ScreenOut i) : SV_Target0 {
 
     float rimT = 16.0 + (pb.b - 0.5) * 9.0;
     float sr = smoothstep(-e, e, dW - rimT);
-    SamplerState ls = g_samplers[g_fd.linear_samp];
-    Texture2D pal = g_textures[g_fd.pal_id];
-    float3 b_rim  = pal.SampleLevel(ls, float2(bx, 8.5 / 12.0), 0.0).rgb;
-    float3 b_deep = pal.SampleLevel(ls, float2(bx, 9.5 / 12.0), 0.0).rgb;
-    float3 b_mark = pal.SampleLevel(ls, float2(bx, 10.5 / 12.0), 0.0).rgb;
+    float3 b_rim  = g_t5.SampleLevel(g_samp_lin, float2(bx, 8.5 / 12.0), 0.0).rgb;
+    float3 b_deep = g_t5.SampleLevel(g_samp_lin, float2(bx, 9.5 / 12.0), 0.0).rgb;
+    float3 b_mark = g_t5.SampleLevel(g_samp_lin, float2(bx, 10.5 / 12.0), 0.0).rgb;
 
     float3 col = lerp(b_rim, b_deep, sr);
     float4 mk = sample_marks(p + 400.0, 380.0);
@@ -337,13 +342,11 @@ float4 fs_terrain(ScreenOut i) : SV_Target0 {
     if (alpha <= 0.002) discard;
 
     float bx = saturate((p.x - g_fd.world_dim.x) / g_fd.world_dim.y);
-    SamplerState ls = g_samplers[g_fd.linear_samp];
-    Texture2D pal = g_textures[g_fd.pal_id];
 
     /* Fast path for deep solid rock (d < -125): skip SDF gradients, shadow tap, & upper strata */
     if (d0 < -125.0) {
-        float3 pal4 = pal.SampleLevel(ls, float2(bx, 4.5 / 12.0), 0.0).rgb;
-        float3 pal7 = pal.SampleLevel(ls, float2(bx, 7.5 / 12.0), 0.0).rgb;
+        float3 pal4 = g_t5.SampleLevel(g_samp_lin, float2(bx, 4.5 / 12.0), 0.0).rgb;
+        float3 pal7 = g_t5.SampleLevel(g_samp_lin, float2(bx, 7.5 / 12.0), 0.0).rgb;
         float4 mk = sample_marks(p, 320.0);
         float vein = smoothstep(0.40, 0.72, mk.b) * (0.5 + 0.5 * sin(-d * 0.032 + p.x * 0.004 + pa.a * 3.0));
         float3 col = lerp(pal4, pal7, mk.r * 0.14 + vein * 0.28);
@@ -375,11 +378,11 @@ float4 fs_terrain(ScreenOut i) : SV_Target0 {
     float s2   = smoothstep(-e, e, depth - b2);
     float s3   = smoothstep(-e, e, depth - b3);
 
-    float3 pal0 = pal.SampleLevel(ls, float2(bx, 0.5 / 12.0), 0.0).rgb;
-    float3 pal1 = pal.SampleLevel(ls, float2(bx, 1.5 / 12.0), 0.0).rgb;
-    float3 pal2 = pal.SampleLevel(ls, float2(bx, 2.5 / 12.0), 0.0).rgb;
-    float3 pal3 = pal.SampleLevel(ls, float2(bx, 3.5 / 12.0), 0.0).rgb;
-    float3 pal4 = pal.SampleLevel(ls, float2(bx, 4.5 / 12.0), 0.0).rgb;
+    float3 pal0 = g_t5.SampleLevel(g_samp_lin, float2(bx, 0.5 / 12.0), 0.0).rgb;
+    float3 pal1 = g_t5.SampleLevel(g_samp_lin, float2(bx, 1.5 / 12.0), 0.0).rgb;
+    float3 pal2 = g_t5.SampleLevel(g_samp_lin, float2(bx, 2.5 / 12.0), 0.0).rgb;
+    float3 pal3 = g_t5.SampleLevel(g_samp_lin, float2(bx, 3.5 / 12.0), 0.0).rgb;
+    float3 pal4 = g_t5.SampleLevel(g_samp_lin, float2(bx, 4.5 / 12.0), 0.0).rgb;
 
     float3 col = lerp(pal0, pal1, sLip);
     col = lerp(col, pal2, s1);
@@ -388,9 +391,9 @@ float4 fs_terrain(ScreenOut i) : SV_Target0 {
     float hgt = 4.0 - sLip - s1 - s2 - s3;
 
     float4 mk = sample_marks(p, 320.0);
-    float3 pal5 = pal.SampleLevel(ls, float2(bx, 5.5 / 12.0), 0.0).rgb;
-    float3 pal6 = pal.SampleLevel(ls, float2(bx, 6.5 / 12.0), 0.0).rgb;
-    float3 pal7 = pal.SampleLevel(ls, float2(bx, 7.5 / 12.0), 0.0).rgb;
+    float3 pal5 = g_t5.SampleLevel(g_samp_lin, float2(bx, 5.5 / 12.0), 0.0).rgb;
+    float3 pal6 = g_t5.SampleLevel(g_samp_lin, float2(bx, 6.5 / 12.0), 0.0).rgb;
+    float3 pal7 = g_t5.SampleLevel(g_samp_lin, float2(bx, 7.5 / 12.0), 0.0).rgb;
 
     float dash1 = (1.0 - smoothstep(1.6, 3.0, abs(depth - lerp(lipT, b1, 0.56)))) * smoothstep(0.45, 0.65, mk.a);
     float dash2 = (1.0 - smoothstep(1.6, 3.0, abs(depth - lerp(b1, b2, 0.5)))) * smoothstep(0.45, 0.65, mk.g);
@@ -463,49 +466,42 @@ struct SpriteOut {
     float2 world : TEXCOORD4;
 };
 
+struct SpriteIn {
+    [[vk::location(0)]] float4 world_uv : TEXCOORD0;
+    [[vk::location(1)]] float4 color    : TEXCOORD1;
+    [[vk::location(2)]] float4 fx       : TEXCOORD2;
+};
+
 [shader("vertex")]
-SpriteOut vs_sprite(uint vid : SV_VertexID, uint iid : SV_InstanceID) {
+SpriteOut vs_sprite(SpriteIn v) {
     SpriteOut o;
-    SpriteRec inst = g_ssbo.Load<SpriteRec>(push.u2 + iid * 80u);
-
-    float2 corner = float2((vid & 1u) != 0u ? 1.0 : 0.0, (vid & 2u) != 0u ? 1.0 : 0.0);
-    if (vid == 3u) corner = float2(1.0, 0.0);
-    if (vid == 4u) corner = float2(1.0, 1.0);
-    if (vid == 5u) corner = float2(0.0, 1.0);
-
-    float2 l = (corner - inst.anchor_rot.xy) * inst.pos_size.zw;
-    l.x += inst.anchor_rot.w * (-l.y);
-    float cs = cos(inst.anchor_rot.z), sn = sin(inst.anchor_rot.z);
-    float2 wp = inst.pos_size.xy + float2(cs * l.x - sn * l.y, sn * l.x + cs * l.y);
-
+    float2 wp = v.world_uv.xy;
     if (push.u0 == 1u) {
-        float2 ndc = (wp / g_fd.view.xy) * 2.0 - 1.0;
+        float2 ndc = (wp / push.view.xy) * 2.0 - 1.0;
         o.clip = float4(ndc.x, ndc.y, 0.0, 1.0);
     } else {
         float depth = push.extra.x;
-        float z = 1.0 + (g_fd.state.w - 1.0) * min(1.3, depth);
-        float sc = g_fd.view.z * z;
-        float2 cam = float2(g_fd.cam.x * depth, g_fd.cam.y);
+        float z = 1.0 + (push.view.w - 1.0) * min(1.3, depth);
+        float sc = push.view.z * z;
+        float2 cam = float2(push.cam.x * depth, push.cam.y);
         float2 d = (wp - cam) * sc;
-        float tilt = g_fd.cam.w * lerp(0.45, 1.0, min(1.0, depth));
+        float tilt = push.cam.w * lerp(0.45, 1.0, min(1.0, depth));
         float ct = cos(tilt), st = sin(tilt);
         float2 r = float2(ct * d.x - st * d.y, st * d.x + ct * d.y);
-        o.clip = float4(r.x / (g_fd.view.x * 0.5), r.y / (g_fd.view.y * 0.5), 0.0, 1.0);
+        o.clip = float4(r.x / (push.view.x * 0.5), r.y / (push.view.y * 0.5), 0.0, 1.0);
     }
 
-    o.uv    = lerp(inst.uv.xy, inst.uv.zw, corner);
-    o.color = inst.color;
-    o.fx    = inst.fx;
-    o.local = l;
+    o.uv    = v.world_uv.zw;
+    o.color = v.color;
+    o.fx    = v.fx;
+    o.local = float2(0.0, 0.0);
     o.world = wp;
     return o;
 }
 
 [shader("fragment")]
 float4 fs_sprite(SpriteOut i) : SV_Target0 {
-    // Dynamically uniform texture selection per draw call (u1 = 1 -> font_id, else atlas_id)
-    uint tid = select(push.u1 == 1u, g_fd.font_id, g_fd.atlas_id);
-    float4 t = g_textures[tid].Sample(g_samplers[g_fd.linear_samp], i.uv);
+    float4 t = g_t7.Sample(g_samp_lin, i.uv);
     float a = t.a * i.color.a;
     if (a < 0.004) discard;
 
@@ -541,15 +537,20 @@ struct BlobOut {
     float4 col_bot : TEXCOORD3;
 };
 
-[shader("vertex")]
-BlobOut vs_blob(uint vid : SV_VertexID) {
-    BlobOut o;
-    BlobVert v = g_ssbo.Load<BlobVert>(vid * 64u);
-    float2 d = (v.pos_uv.xy - g_fd.cam.xy) * g_fd.cam.z;
-    float ct = cos(g_fd.cam.w), st = sin(g_fd.cam.w);
-    float2 r = float2(ct * d.x - st * d.y, st * d.x + ct * d.y);
+struct BlobIn {
+    [[vk::location(0)]] float4 pos_uv  : TEXCOORD0;
+    [[vk::location(1)]] float4 g_mode  : TEXCOORD1;
+    [[vk::location(2)]] float4 col_top : TEXCOORD2;
+    [[vk::location(3)]] float4 col_bot : TEXCOORD3;
+};
 
-    o.clip    = float4(r.x / (g_fd.view.x * 0.5), r.y / (g_fd.view.y * 0.5), 0.0, 1.0);
+[shader("vertex")]
+BlobOut vs_blob(BlobIn v) {
+    BlobOut o;
+    float2 d = (v.pos_uv.xy - push.cam.xy) * push.cam.z;
+    float ct = cos(push.cam.w), st = sin(push.cam.w);
+    float2 r = float2(ct * d.x - st * d.y, st * d.x + ct * d.y);
+    o.clip    = float4(r.x / (push.view.x * 0.5), r.y / (push.view.y * 0.5), 0.0, 1.0);
     o.uv      = v.pos_uv.zw;
     o.g_mode  = v.g_mode;
     o.col_top = v.col_top;
@@ -591,16 +592,16 @@ float4 fs_blob(BlobOut i) : SV_Target0 {
 
 // ---- 7. BLOOM & COMPOSITE ----
 
-float3 sample_tex(uint tid, uint sid, float2 uv, float2 off, float2 tx) {
-    return g_textures[tid].SampleLevel(g_samplers[sid], uv + off * tx, 0.0).rgb;
+float3 sample_tex(float2 uv, float2 off, float2 tx) {
+    return g_t0.SampleLevel(g_samp_lin, uv + off * tx, 0.0).rgb;
 }
 
-float3 downsample5(uint tid, uint sid, float2 uv, float2 tx, bool prefilter, float thresh, float knee) {
-    float3 c  = sample_tex(tid, sid, uv, float2( 0.0,  0.0), tx);
-    float3 d0 = sample_tex(tid, sid, uv, float2(-1.0, -1.0), tx);
-    float3 d1 = sample_tex(tid, sid, uv, float2( 1.0, -1.0), tx);
-    float3 d2 = sample_tex(tid, sid, uv, float2(-1.0,  1.0), tx);
-    float3 d3 = sample_tex(tid, sid, uv, float2( 1.0,  1.0), tx);
+float3 downsample5(float2 uv, float2 tx, bool prefilter, float thresh, float knee) {
+    float3 c  = sample_tex(uv, float2( 0.0,  0.0), tx);
+    float3 d0 = sample_tex(uv, float2(-1.0, -1.0), tx);
+    float3 d1 = sample_tex(uv, float2( 1.0, -1.0), tx);
+    float3 d2 = sample_tex(uv, float2(-1.0,  1.0), tx);
+    float3 d3 = sample_tex(uv, float2( 1.0,  1.0), tx);
     if (prefilter) {
         c  = mu_karis_weight(mu_bloom_threshold(c,  thresh, knee));
         d0 = mu_karis_weight(mu_bloom_threshold(d0, thresh, knee));
@@ -613,30 +614,28 @@ float3 downsample5(uint tid, uint sid, float2 uv, float2 tx, bool prefilter, flo
 
 [shader("fragment")]
 float4 fs_bloom_prefilter(ScreenOut i) : SV_Target0 {
-    return float4(downsample5(push.u0, push.u1, i.uv, push.extra.xy, true, push.extra.z, push.extra.w), 1.0);
+    return float4(downsample5(i.uv, push.extra.xy, true, push.extra.z, push.extra.w), 1.0);
 }
 
 [shader("fragment")]
 float4 fs_bloom_down(ScreenOut i) : SV_Target0 {
-    return float4(downsample5(push.u0, push.u1, i.uv, push.extra.xy, false, 0.0, 0.0), 1.0);
+    return float4(downsample5(i.uv, push.extra.xy, false, 0.0, 0.0), 1.0);
 }
 
 [shader("fragment")]
 float4 fs_bloom_up(ScreenOut i) : SV_Target0 {
     float2 tx = push.extra.xy;
-    uint tid = push.u0, sid = push.u1;
-    float3 s0 = sample_tex(tid, sid, i.uv, float2(-0.5, -0.5), tx);
-    float3 s1 = sample_tex(tid, sid, i.uv, float2( 0.5, -0.5), tx);
-    float3 s2 = sample_tex(tid, sid, i.uv, float2(-0.5,  0.5), tx);
-    float3 s3 = sample_tex(tid, sid, i.uv, float2( 0.5,  0.5), tx);
+    float3 s0 = sample_tex(i.uv, float2(-0.5, -0.5), tx);
+    float3 s1 = sample_tex(i.uv, float2( 0.5, -0.5), tx);
+    float3 s2 = sample_tex(i.uv, float2(-0.5,  0.5), tx);
+    float3 s3 = sample_tex(i.uv, float2( 0.5,  0.5), tx);
     return float4((s0 + s1 + s2 + s3) * 0.25, 1.0);
 }
 
 [shader("fragment")]
 float4 fs_composite(ScreenOut i) : SV_Target0 {
-    SamplerState ls = g_samplers[g_fd.linear_samp];
-    float3 col   = g_textures[push.u0].SampleLevel(ls, i.uv, 0.0).rgb;
-    float3 bloom = g_textures[push.u1].SampleLevel(ls, i.uv, 0.0).rgb;
+    float3 col   = g_t0.SampleLevel(g_samp_lin, i.uv, 0.0).rgb;
+    float3 bloom = g_t1.SampleLevel(g_samp_lin, i.uv, 0.0).rgb;
 
     col += bloom * push.extra.x;
     float3 x = col * 1.02;

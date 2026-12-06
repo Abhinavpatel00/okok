@@ -26,7 +26,7 @@ GLFW_OBJ := $(GLFW_SRC:%=build/glfw/%.o)
 
 GAME_SRC := dawnlings
 GAME_OBJ := $(GAME_SRC:%=build/%.o)
-OBJS     := $(GAME_OBJ) build/platform.o build/vk.o build/mu.o $(GLFW_OBJ)
+OBJS     := $(GAME_OBJ) build/platform.o build/vk.o build/fg.o build/mu.o $(GLFW_OBJ)
 
 all: dawnlings
 
@@ -40,6 +40,9 @@ build/platform.o: $(MUGFX)/platform.c Makefile build/window-system | build
 	$(CC) $(CFLAGS) $(WARN) -I$(MUGFX) -I$(MUGFX)/external/vulkan/include $(PLATFORM_FLAGS) $(DEPEND) -c $< -o $@
 
 build/vk.o: $(MUGFX)/vk.c Makefile | build
+	$(CC) $(CFLAGS) $(WARN) -I$(MUGFX) -I$(MUGFX)/external/vulkan/include -I$(MU_LIB) $(DEPEND) -c $< -o $@
+
+build/fg.o: $(MUGFX)/fg.c $(MUGFX)/fg.h $(MUGFX)/vk.h Makefile | build
 	$(CC) $(CFLAGS) $(WARN) -I$(MUGFX) -I$(MUGFX)/external/vulkan/include -I$(MU_LIB) $(DEPEND) -c $< -o $@
 
 build/mu.o: $(MU_LIB)/mu.c Makefile | build
