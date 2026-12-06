@@ -18,7 +18,7 @@ echo "== 1/4 shaders (slangc -> SPIR-V -> spirv.h)"
 mkdir -p "$OUT/spv"
 ENTRIES="vs_screen fs_sky fs_back fs_terrain fs_water vs_sprite fs_sprite vs_blob fs_blob fs_bloom_prefilter fs_bloom_down fs_bloom_up fs_composite"
 for e in $ENTRIES; do
-    "$SLANGC" shaders/dawn_mobile.slang -target spirv -profile spirv_1_3 -O2 -fvk-use-entrypoint-name -entry "$e" -o "$OUT/spv/$e.spv"
+    "$SLANGC" shaders/dawn_mobile.slang -target spirv -profile spirv_1_3 -O2 -fp-mode fast -fvk-use-entrypoint-name -entry "$e" -o "$OUT/spv/$e.spv"
 done
 python3 - "$OUT" $ENTRIES <<'PY'
 import os, sys

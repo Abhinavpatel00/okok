@@ -5663,17 +5663,17 @@ static bool build_app(App *app) {
         .addr_u = ADDR_REPEAT, .addr_v = ADDR_REPEAT, .addr_w = ADDR_REPEAT, .max_lod = 16.0f,
     });
 
-    app->rt_w = (((gi.width  * 13u) / 20u) + 7u) & ~7u;
-    app->rt_h = (((gi.height * 13u) / 20u) + 7u) & ~7u;
+    app->rt_w = ((gi.width  / 2u) + 7u) & ~7u;
+    app->rt_h = ((gi.height / 2u) + 7u) & ~7u;
     if (app->rt_w < 320u) app->rt_w = gi.width;
     if (app->rt_h < 240u) app->rt_h = gi.height;
     app->color_rt = image_create(app->g, &(ImageDesc){
         .name = "color", .width = app->rt_w, .height = app->rt_h,
-        .format = FMT_RGBA16F, .usage = IMG_ATTACH | IMG_SAMPLED,
+        .format = FMT_RGBA8_SRGB, .usage = IMG_ATTACH | IMG_SAMPLED,
     });
     app->bloom_rt = image_create(app->g, &(ImageDesc){
         .name = "bloom", .width = MU_MAX(app->rt_w >> 2, 1u), .height = MU_MAX(app->rt_h >> 2, 1u),
-        .mips = 1u, .format = FMT_RGBA16F, .usage = IMG_ATTACH | IMG_SAMPLED,
+        .mips = 1u, .format = FMT_RGBA8_SRGB, .usage = IMG_ATTACH | IMG_SAMPLED,
     });
 
     for (uint32_t i = 0; i < FRAMES_IN_FLIGHT; i++) {
@@ -5721,8 +5721,8 @@ static bool build_app(App *app) {
     app->st_premul = app->st_opaque; app->st_premul.blend = BLEND_PREMUL;
     app->st_add    = app->st_opaque; app->st_add.blend = BLEND_ADD;
 
-    PassFormat fmt_scene = { .colors = { FMT_RGBA16F }, .color_count = 1 };
-    PassFormat fmt_bloom = { .colors = { FMT_RGBA16F }, .color_count = 1 };
+    PassFormat fmt_scene = { .colors = { FMT_RGBA8_SRGB }, .color_count = 1 };
+    PassFormat fmt_bloom = { .colors = { FMT_RGBA8_SRGB }, .color_count = 1 };
     PassFormat fmt_comp  = { .colors = { frame_format(app->g) }, .color_count = 1 };
 
     VertexLayout vl_sprite = {
@@ -6075,8 +6075,8 @@ static void draw_frame(App *app) {
     double t_fbeg_end = now_s();
 
     GpuInfo info = gpu_info(app->g);
-    uint32_t want_rt_w = (((info.width  * 13u) / 20u) + 7u) & ~7u;
-    uint32_t want_rt_h = (((info.height * 13u) / 20u) + 7u) & ~7u;
+    uint32_t want_rt_w = ((info.width  / 2u) + 7u) & ~7u;
+    uint32_t want_rt_h = ((info.height / 2u) + 7u) & ~7u;
     if (want_rt_w < 320u) want_rt_w = info.width;
     if (want_rt_h < 240u) want_rt_h = info.height;
     if (want_rt_w != app->rt_w || want_rt_h != app->rt_h) {
@@ -6087,11 +6087,11 @@ static void draw_frame(App *app) {
         app->rt_h = want_rt_h;
         app->color_rt = image_create(app->g, &(ImageDesc){
             .name = "color", .width = app->rt_w, .height = app->rt_h,
-            .format = FMT_RGBA16F, .usage = IMG_ATTACH | IMG_SAMPLED,
+            .format = FMT_RGBA8_SRGB, .usage = IMG_ATTACH | IMG_SAMPLED,
         });
         app->bloom_rt = image_create(app->g, &(ImageDesc){
             .name = "bloom", .width = MU_MAX(app->rt_w >> 2, 1u), .height = MU_MAX(app->rt_h >> 2, 1u),
-            .mips = 1u, .format = FMT_RGBA16F, .usage = IMG_ATTACH | IMG_SAMPLED,
+            .mips = 1u, .format = FMT_RGBA8_SRGB, .usage = IMG_ATTACH | IMG_SAMPLED,
         });
     }
     world_upload_wake(app->g, &app->world, dt, false);
@@ -6443,8 +6443,8 @@ static void draw_frame(App *app) {
     MobilePush bp = base_mp;
     bp.extra[0] = 1.0f / (float)app->rt_w;
     bp.extra[1] = 1.0f / (float)app->rt_h;
-    bp.extra[2] = 1.02f;
-    bp.extra[3] = 0.45f;
+    bp.extra[2] = 0.80f;
+    bp.extra[3] = 0.35f;
     FG_PASS(app->fg, p, .name = "bloom_pre", .pipe = app->pipe_prefilter, .state = app->st_opaque,
             .colors = { rt_clear(fg_bloom, 0, 0, 0, 1) },
             .images = { tex(fg_col) }) {
