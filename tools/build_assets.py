@@ -712,11 +712,969 @@ def build_sprites():
         0.50, 0.97,
     )
 
+    # 28. Expanded Botanical Glade & Canopy Flora (+20)
+    sprites["wildflower_iris"] = (
+        svg_to_pil(
+            f"""<path d="M32 82 C30 62, 34 46, 32 28" fill="none" stroke="{INK}" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M31 66 C20 56, 16 44, 18 32 C24 42, 29 52, 31 62 Z" fill="#5FC48C" stroke="{INK}" stroke-width="2.0"/>
+            <path d="M33 62 C44 54, 48 42, 46 30 C40 40, 35 50, 33 60 Z" fill="#77D494" stroke="{INK}" stroke-width="2.0"/>
+            <path d="M32 28 C18 28, 12 20, 18 14 C25 14, 30 20, 32 26 Z" fill="#A682E6" stroke="{INK}" stroke-width="2.1"/>
+            <path d="M32 28 C46 28, 52 20, 46 14 C39 14, 34 20, 32 26 Z" fill="#8D66D4" stroke="{INK}" stroke-width="2.1"/>
+            <path d="M32 28 C25 14, 28 6, 32 6 C36 6, 39 14, 32 28 Z" fill="#D4BAFA" stroke="{INK}" stroke-width="2.1"/>
+            <circle cx="32" cy="24" r="3.5" fill="#FFE680"/>""",
+            64, 86,
+        ),
+        0.50, 0.95,
+    )
+    sprites["wildflower_bluebell"] = (
+        svg_to_pil(
+            f"""<path d="M26 88 C22 58, 26 24, 44 14 C52 10, 58 14, 56 22" fill="none" stroke="{INK}" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M25 70 C14 66, 10 56, 14 48 C20 54, 24 62, 26 68 Z" fill="#68C88E" stroke="{INK}" stroke-width="2.0"/>
+            <path d="M34 24 C26 24, 24 34, 22 40 C28 38, 34 38, 38 40 C38 32, 38 24, 34 24 Z" fill="#8AC2FA" stroke="{INK}" stroke-width="2.0"/>
+            <path d="M48 20 C40 20, 38 30, 36 36 C42 34, 48 34, 52 36 C52 28, 52 20, 48 20 Z" fill="#A8D6FF" stroke="{INK}" stroke-width="2.0"/>
+            <path d="M56 26 C50 26, 48 34, 46 40 C51 38, 56 38, 59 40 C59 33, 59 26, 56 26 Z" fill="#78B0EE" stroke="{INK}" stroke-width="2.0"/>""",
+            68, 92,
+        ),
+        0.38, 0.95,
+    )
+    sprites["clover_patch"] = (
+        svg_to_pil(
+            f"""<path d="M24 44 C18 32, 18 24, 22 18 M40 44 C46 32, 46 24, 42 18" fill="none" stroke="{INK}" stroke-width="2.0" stroke-linecap="round"/>
+            <circle cx="17" cy="20" r="7" fill="#67C78C" stroke="{INK}" stroke-width="2.0"/>
+            <circle cx="27" cy="18" r="7" fill="#82D98D" stroke="{INK}" stroke-width="2.0"/>
+            <circle cx="22" cy="11" r="7" fill="#9EE27B" stroke="{INK}" stroke-width="2.0"/>
+            <circle cx="38" cy="22" r="6.5" fill="#4BAE86" stroke="{INK}" stroke-width="2.0"/>
+            <circle cx="47" cy="20" r="6.5" fill="#77D48E" stroke="{INK}" stroke-width="2.0"/>
+            <circle cx="42" cy="13" r="6.5" fill="#A2E482" stroke="{INK}" stroke-width="2.0"/>""",
+            64, 48,
+        ),
+        0.50, 0.92,
+    )
+    sprites["dandelion_puff"] = (
+        svg_to_pil(
+            f"""<defs>{defs_rad("dp", "50%", "50%", "50%", [(0, "#FFFFFF", 0.95), (0.65, "#EFF6FF", 0.72), (1, "#D4E8FA", 0.0)])}</defs>
+            <path d="M32 88 C30 66, 33 48, 32 30" fill="none" stroke="{INK}" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M31 74 C18 72, 12 64, 15 56 C22 60, 28 66, 31 72 Z" fill="#6ACA8E" stroke="{INK}" stroke-width="2.0"/>
+            <circle cx="32" cy="26" r="20" fill="url(#dp)" stroke="{INK}" stroke-width="1.6" stroke-dasharray="2 3"/>
+            <circle cx="32" cy="26" r="4.5" fill="#E8D89A" stroke="{INK}" stroke-width="1.8"/>""",
+            64, 92,
+        ),
+        0.50, 0.96,
+    )
+    sprites["dew_grass_a"] = (
+        svg_to_pil(
+            f"""<path d="M24 72 C20 48, 12 28, 8 12 C16 26, 22 46, 26 72 Z" fill="#52B686" stroke="{INK}" stroke-width="2.0"/>
+            <path d="M27 72 C28 44, 34 22, 44 8 C37 26, 31 46, 29 72 Z" fill="#8EE07E" stroke="{INK}" stroke-width="2.0"/>
+            <path d="M30 72 C36 52, 44 38, 52 28 C44 42, 36 56, 32 72 Z" fill="#67C98C" stroke="{INK}" stroke-width="2.0"/>
+            <circle cx="43" cy="11" r="3.4" fill="#D8FFF8" stroke="{INK}" stroke-width="1.5"/>""",
+            58, 76,
+        ),
+        0.48, 0.95,
+    )
+    sprites["dew_grass_b"] = (
+        svg_to_pil(
+            f"""<path d="M18 68 C14 46, 8 30, 12 14 C16 30, 18 46, 21 68 Z" fill="#77D48E" stroke="{INK}" stroke-width="2.0"/>
+            <path d="M23 68 C26 42, 32 24, 28 8 C34 24, 30 44, 26 68 Z" fill="#46A986" stroke="{INK}" stroke-width="2.0"/>
+            <path d="M28 68 C34 48, 42 34, 48 22 C41 38, 34 52, 30 68 Z" fill="#9EE27B" stroke="{INK}" stroke-width="2.0"/>
+            <circle cx="12" cy="17" r="3.0" fill="#D8FFF8" stroke="{INK}" stroke-width="1.4"/>""",
+            56, 72,
+        ),
+        0.46, 0.95,
+    )
+    sprites["bamboo_stalk"] = (
+        svg_to_pil(
+            f"""<defs>{defs_grad("bm", "0%", "0%", "100%", "0%", [(0, "#389476", 1), (0.5, "#8AD982", 1), (1, "#2A7A68", 1)])}</defs>
+            <rect x="29" y="14" width="12" height="162" rx="4" fill="url(#bm)" stroke="{INK}" stroke-width="2.4"/>
+            <path d="M27 56 L43 56 M27 98 L43 98 M27 140 L43 140" stroke="{INK}" stroke-width="2.8" stroke-linecap="round"/>
+            <path d="M29 54 C14 48, 6 38, 10 30 C18 34, 24 44, 29 52 Z" fill="#98E27E" stroke="{INK}" stroke-width="2.0"/>
+            <path d="M41 94 C56 88, 64 78, 60 70 C52 74, 46 84, 41 92 Z" fill="#7CD488" stroke="{INK}" stroke-width="2.0"/>""",
+            70, 180,
+        ),
+        0.50, 0.97,
+    )
+    sprites["bamboo_shoot"] = (
+        svg_to_pil(
+            f"""<path d="M20 76 L28 14 L38 76 Z" fill="#9AE07E" stroke="{INK}" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M21 56 L36 46 M23 38 L34 32" stroke="{INK}" stroke-width="2.0"/>
+            <path d="M36 76 C44 64, 52 56, 56 46 C48 52, 42 62, 36 74 Z" fill="#52B686" stroke="{INK}" stroke-width="2.0"/>""",
+            62, 80,
+        ),
+        0.48, 0.95,
+    )
+    sprites["lotus_leaf"] = (
+        svg_to_pil(
+            f"""<path d="M12 24 C10 12, 26 6, 44 8 C62 10, 74 18, 72 28 C70 38, 52 44, 34 42 C24 40, 14 34, 12 24 Z"
+                  fill="#52BA88" stroke="{INK}" stroke-width="2.4"/>
+            <path d="M42 24 L68 18" stroke="{INK}" stroke-width="2.0" opacity="0.65"/>
+            <path d="M22 22 L42 24 L28 34 M42 24 L56 34" fill="none" stroke="#9EE89E" stroke-width="1.8" opacity="0.65"/>""",
+            84, 48,
+        ),
+        0.50, 0.55,
+    )
+    sprites["lotus_flower"] = (
+        svg_to_pil(
+            f"""<path d="M36 52 C18 48, 8 36, 12 24 C22 28, 30 38, 36 48 Z" fill="#FF9EC0" stroke="{INK}" stroke-width="2.2"/>
+            <path d="M36 52 C54 48, 64 36, 60 24 C50 28, 42 38, 36 48 Z" fill="#FF9EC0" stroke="{INK}" stroke-width="2.2"/>
+            <path d="M36 52 C22 40, 20 22, 26 12 C32 22, 34 36, 36 48 Z" fill="#FFC2D8" stroke="{INK}" stroke-width="2.2"/>
+            <path d="M36 52 C50 40, 52 22, 46 12 C40 22, 38 36, 36 48 Z" fill="#FFC2D8" stroke="{INK}" stroke-width="2.2"/>
+            <path d="M36 52 C30 34, 32 16, 36 8 C40 16, 42 34, 36 52 Z" fill="#FFF2F8" stroke="{INK}" stroke-width="2.2"/>
+            <circle cx="36" cy="40" r="5" fill="#FFE680" stroke="{INK}" stroke-width="1.8"/>""",
+            72, 60,
+        ),
+        0.50, 0.88,
+    )
+    sprites["berry_bush"] = (
+        svg_to_pil(
+            f"""<path d="M14 68 C8 46, 22 24, 42 26 C52 14, 74 18, 78 36 C92 40, 92 60, 80 68 Z"
+                  fill="#2D8A7A" stroke="{INK}" stroke-width="2.6" stroke-linejoin="round"/>
+            <path d="M22 64 C20 46, 34 34, 52 38 C64 32, 78 44, 76 64 Z" fill="#4EB488"/>
+            <circle cx="32" cy="48" r="4.5" fill="#FF8C72" stroke="{INK}" stroke-width="1.8"/>
+            <circle cx="52" cy="36" r="4.5" fill="#FFB26B" stroke="{INK}" stroke-width="1.8"/>
+            <circle cx="66" cy="50" r="4.5" fill="#FF8C72" stroke="{INK}" stroke-width="1.8"/>
+            <circle cx="44" cy="56" r="4.0" fill="#FFE27A" stroke="{INK}" stroke-width="1.8"/>""",
+            96, 74,
+        ),
+        0.50, 0.94,
+    )
+    sprites["thistle_plume"] = (
+        svg_to_pil(
+            f"""<path d="M32 94 L32 38" stroke="{INK}" stroke-width="2.8" stroke-linecap="round"/>
+            <path d="M32 72 C18 68, 12 60, 14 52 C22 56, 28 62, 32 68 Z" fill="#4FA684" stroke="{INK}" stroke-width="2.0"/>
+            <path d="M32 58 C46 54, 52 46, 50 38 C42 42, 36 48, 32 54 Z" fill="#64BF8C" stroke="{INK}" stroke-width="2.0"/>
+            <ellipse cx="32" cy="32" rx="10" ry="12" fill="#4D7E76" stroke="{INK}" stroke-width="2.2"/>
+            <path d="M22 24 C20 12, 26 8, 32 10 C38 8, 44 12, 42 24 Z" fill="#E87CB4" stroke="{INK}" stroke-width="2.0"/>""",
+            64, 98,
+        ),
+        0.50, 0.96,
+    )
+    sprites["amber_leaf_branch"] = (
+        svg_to_pil(
+            f"""<path d="M40 132 C38 92, 42 52, 54 16" fill="none" stroke="{INK}" stroke-width="3.6" stroke-linecap="round"/>
+            <path d="M39 102 C20 96, 12 82, 16 70 C28 76, 36 86, 40 96 Z" fill="#F2945C" stroke="{INK}" stroke-width="2.1"/>
+            <path d="M42 86 C60 80, 68 66, 64 54 C52 60, 44 70, 42 80 Z" fill="#FFB85C" stroke="{INK}" stroke-width="2.1"/>
+            <path d="M44 62 C26 56, 20 44, 24 32 C34 38, 40 48, 44 56 Z" fill="#FFE074" stroke="{INK}" stroke-width="2.1"/>
+            <path d="M48 40 C62 34, 68 24, 64 14 C56 18, 50 28, 48 34 Z" fill="#F68264" stroke="{INK}" stroke-width="2.1"/>""",
+            80, 138,
+        ),
+        0.50, 0.96,
+    )
+    sprites["autumn_fern"] = (
+        svg_to_pil(
+            f"""<defs>{defs_grad("af", "0%", "100%", "0%", "0%", [(0, "#B84A58", 1), (0.6, "#EB8258", 1), (1, "#FFD06B", 1)])}</defs>
+            <path d="M36 114 C34 78, 38 40, 46 12" fill="none" stroke="{INK}" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M36 96 C20 88, 12 76, 14 68 C24 72, 32 82, 36 88 Z" fill="url(#af)" stroke="{INK}" stroke-width="2.0"/>
+            <path d="M37 84 C52 76, 62 66, 60 56 C50 62, 42 72, 37 78 Z" fill="url(#af)" stroke="{INK}" stroke-width="2.0"/>
+            <path d="M39 62 C24 54, 18 42, 20 34 C29 40, 35 48, 39 56 Z" fill="url(#af)" stroke="{INK}" stroke-width="2.0"/>
+            <path d="M41 48 C54 40, 60 30, 58 22 C49 28, 44 36, 41 42 Z" fill="url(#af)" stroke="{INK}" stroke-width="2.0"/>""",
+            72, 120,
+        ),
+        0.50, 0.96,
+    )
+    sprites["willow_drape"] = (
+        svg_to_pil(
+            f"""<path d="M24 4 C22 48, 28 96, 24 148 M42 4 C44 52, 38 98, 44 138" fill="none" stroke="{INK}" stroke-width="2.4" stroke-linecap="round"/>
+            <ellipse cx="18" cy="36" rx="5" ry="10" fill="#82D696" stroke="{INK}" stroke-width="1.7"/>
+            <ellipse cx="29" cy="68" rx="5" ry="10" fill="#67C28E" stroke="{INK}" stroke-width="1.7"/>
+            <ellipse cx="20" cy="102" rx="5" ry="10" fill="#A6E688" stroke="{INK}" stroke-width="1.7"/>
+            <ellipse cx="46" cy="46" rx="5" ry="10" fill="#9CE084" stroke="{INK}" stroke-width="1.7"/>
+            <ellipse cx="38" cy="84" rx="5" ry="10" fill="#70CA92" stroke="{INK}" stroke-width="1.7"/>
+            <ellipse cx="45" cy="118" rx="5" ry="9" fill="#B2EB8C" stroke="{INK}" stroke-width="1.7"/>""",
+            64, 154,
+        ),
+        0.50, 0.04,
+    )
+    sprites["cave_root"] = (
+        svg_to_pil(
+            f"""<path d="M36 4 C34 36, 20 62, 26 98 C28 114, 22 128, 16 142" fill="none" stroke="{INK}" stroke-width="7.0" stroke-linecap="round"/>
+            <path d="M36 4 C34 36, 20 62, 26 98 C28 114, 22 128, 16 142" fill="none" stroke="#543664" stroke-width="3.6" stroke-linecap="round"/>
+            <path d="M28 54 C42 68, 52 84, 48 106" fill="none" stroke="{INK}" stroke-width="5.2" stroke-linecap="round"/>
+            <path d="M28 54 C42 68, 52 84, 48 106" fill="none" stroke="#6E4880" stroke-width="2.6" stroke-linecap="round"/>""",
+            64, 148,
+        ),
+        0.52, 0.04,
+    )
+    sprites["moss_rock_a"] = (
+        svg_to_pil(
+            f"""<defs>{defs_grad("mra", "0%", "0%", "0%", "100%", [(0, "#8E8AA8", 1), (1, "#4C4772", 1)])}</defs>
+            <path d="M12 68 C10 38, 28 18, 52 18 C78 18, 96 36, 94 68 Z" fill="url(#mra)" stroke="{INK}" stroke-width="2.8" stroke-linejoin="round"/>
+            <path d="M20 34 C32 16, 62 14, 78 26 C68 34, 52 30, 42 36 C32 32, 26 38, 20 34 Z" fill="#7FD884" stroke="{INK}" stroke-width="2.1"/>""",
+            106, 74,
+        ),
+        0.50, 0.94,
+    )
+    sprites["moss_rock_b"] = (
+        svg_to_pil(
+            f"""<path d="M10 56 C12 30, 26 16, 44 18 C62 20, 74 36, 72 56 Z" fill="#6C6694" stroke="{INK}" stroke-width="2.6" stroke-linejoin="round"/>
+            <path d="M18 28 C28 16, 48 16, 58 26 C50 30, 40 28, 32 32 Z" fill="#63C786" stroke="{INK}" stroke-width="2.0"/>""",
+            82, 62,
+        ),
+        0.50, 0.94,
+    )
+    sprites["hollow_log"] = (
+        svg_to_pil(
+            f"""<defs>{defs_grad("hl", "0%", "0%", "0%", "100%", [(0, "#7E5C6E", 1), (1, "#442E48", 1)])}</defs>
+            <path d="M14 58 L22 24 C44 18, 86 18, 108 24 L116 58 Z" fill="url(#hl)" stroke="{INK}" stroke-width="2.8" stroke-linejoin="round"/>
+            <ellipse cx="108" cy="41" rx="10" ry="17" fill="#2A1A36" stroke="{INK}" stroke-width="2.6"/>
+            <path d="M32 22 C46 14, 68 14, 82 22 C70 28, 52 24, 42 28 Z" fill="#7CD886" stroke="{INK}" stroke-width="2.0"/>""",
+            128, 64,
+        ),
+        0.50, 0.94,
+    )
+    sprites["fg_canopy_branch"] = (
+        svg_to_pil(
+            f"""<path d="M8 24 C48 34, 92 22, 138 42 C158 50, 174 44, 186 38 L186 12 L8 6 Z" fill="#130A26"/>
+            <path d="M46 28 C40 48, 44 64, 54 74 C56 58, 54 42, 54 28 Z" fill="#160C2A"/>
+            <path d="M110 34 C102 58, 106 82, 118 92 C118 72, 118 52, 118 34 Z" fill="#160C2A"/>""",
+            192, 102,
+        ),
+        0.50, 0.08,
+    )
+
+    # 29. Fungal / Grotto Bioluminescence (+11)
+    sprites["shroom_tall_cyan"] = (
+        svg_to_pil(
+            f"""<defs>{defs_rad("stc", "50%", "25%", "55%", [(0, "#D8FFF8", 0.9), (0.6, "#5CE8E2", 0.35), (1, "#2A8EA8", 0)])}</defs>
+            <circle cx="38" cy="34" r="32" fill="url(#stc)"/>
+            <path d="M34 114 C32 82, 34 52, 36 32 L44 32 C46 52, 46 82, 44 114 Z" fill="#DFF7F4" stroke="{INK}" stroke-width="2.4"/>
+            <path d="M14 38 C16 14, 34 8, 40 8 C46 8, 62 16, 62 38 C48 34, 28 34, 14 38 Z" fill="#68F2E4" stroke="{INK}" stroke-width="2.6"/>
+            <circle cx="32" cy="22" r="3.5" fill="#EEFFFC"/><circle cx="48" cy="26" r="2.8" fill="#EEFFFC"/>""",
+            76, 120,
+        ),
+        0.50, 0.96,
+    )
+    sprites["shroom_amber"] = (
+        svg_to_pil(
+            f"""<path d="M26 74 C24 58, 26 44, 28 34 L36 34 C38 44, 38 58, 36 74 Z" fill="#FBEBD0" stroke="{INK}" stroke-width="2.2"/>
+            <path d="M12 38 C14 20, 26 16, 32 16 C38 16, 50 20, 52 38 Z" fill="#FFB25A" stroke="{INK}" stroke-width="2.4"/>
+            <path d="M50 74 C49 62, 50 52, 52 46 L58 46 C60 52, 60 62, 58 74 Z" fill="#FBEBD0" stroke="{INK}" stroke-width="2.0"/>
+            <path d="M40 48 C42 36, 50 32, 55 32 C60 32, 68 36, 70 48 Z" fill="#FFD66B" stroke="{INK}" stroke-width="2.2"/>""",
+            78, 80,
+        ),
+        0.48, 0.95,
+    )
+    sprites["shroom_violet"] = (
+        svg_to_pil(
+            f"""<defs>{defs_grad("sv", "0%", "0%", "0%", "100%", [(0, "#D4AEFF", 1), (1, "#724CC2", 1)])}</defs>
+            <path d="M32 82 C30 64, 32 48, 34 38 L44 38 C46 48, 46 64, 44 82 Z" fill="#ECE2FA" stroke="{INK}" stroke-width="2.3"/>
+            <path d="M12 42 C14 16, 30 10, 39 10 C48 10, 64 16, 66 42 C50 38, 28 38, 12 42 Z" fill="url(#sv)" stroke="{INK}" stroke-width="2.6"/>
+            <circle cx="28" cy="25" r="3.8" fill="#FFF2FF" opacity="0.85"/>
+            <circle cx="46" cy="22" r="3.0" fill="#FFF2FF" opacity="0.85"/>""",
+            78, 88,
+        ),
+        0.50, 0.95,
+    )
+    sprites["shroom_shelf"] = (
+        svg_to_pil(
+            f"""<path d="M10 34 C24 14, 52 12, 64 26 C52 34, 28 36, 10 34 Z" fill="#A680E8" stroke="{INK}" stroke-width="2.3"/>
+            <path d="M18 48 C30 34, 52 32, 60 44 C48 50, 30 50, 18 48 Z" fill="#7BF0DE" stroke="{INK}" stroke-width="2.2"/>
+            <path d="M12 60 C22 50, 40 50, 48 58 C38 62, 22 62, 12 60 Z" fill="#D4BAFA" stroke="{INK}" stroke-width="2.0"/>""",
+            74, 68,
+        ),
+        0.22, 0.65,
+    )
+    sprites["shroom_parasol"] = (
+        svg_to_pil(
+            f"""<path d="M44 104 C42 74, 44 46, 46 28 L52 28 C54 46, 54 74, 52 104 Z" fill="#EAF6FA" stroke="{INK}" stroke-width="2.3"/>
+            <path d="M10 36 C20 12, 40 8, 49 8 C58 8, 78 12, 88 36 C70 30, 28 30, 10 36 Z" fill="#92E6FA" stroke="{INK}" stroke-width="2.6"/>
+            <path d="M24 34 L20 44 M38 32 L36 44 M60 32 L62 44 M74 34 L78 44" stroke="#E0FAFF" stroke-width="1.8" stroke-linecap="round"/>""",
+            98, 110,
+        ),
+        0.50, 0.96,
+    )
+    sprites["spore_pod"] = (
+        svg_to_pil(
+            f"""<defs>{defs_rad("sp", "50%", "42%", "50%", [(0, "#FFFFFF", 0.95), (0.55, "#A8F6EA", 0.65), (1, "#5CC2D8", 0.0)])}</defs>
+            <path d="M32 78 C30 62, 32 48, 32 36" fill="none" stroke="{INK}" stroke-width="2.6" stroke-linecap="round"/>
+            <circle cx="32" cy="28" r="24" fill="url(#sp)"/>
+            <ellipse cx="32" cy="28" rx="13" ry="16" fill="#C4FFF6" stroke="{INK}" stroke-width="2.3"/>
+            <circle cx="29" cy="23" r="3.5" fill="#FFE680"/><circle cx="36" cy="31" r="2.8" fill="#FFE680"/>""",
+            64, 84,
+        ),
+        0.50, 0.95,
+    )
+    sprites["glow_lichen"] = (
+        svg_to_pil(
+            f"""<path d="M12 6 C14 34, 10 62, 16 84 M28 6 C30 42, 24 72, 30 98 M44 6 C46 32, 42 58, 46 78"
+                  fill="none" stroke="{INK}" stroke-width="3.6" stroke-linecap="round"/>
+            <path d="M12 6 C14 34, 10 62, 16 84 M28 6 C30 42, 24 72, 30 98 M44 6 C46 32, 42 58, 46 78"
+                  fill="none" stroke="#7AEEDC" stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="16" cy="85" r="3" fill="#D8FFF8"/><circle cx="30" cy="99" r="3.5" fill="#D8FFF8"/><circle cx="46" cy="79" r="2.8" fill="#D8FFF8"/>""",
+            58, 108,
+        ),
+        0.50, 0.04,
+    )
+    sprites["lantern_pod"] = (
+        svg_to_pil(
+            f"""<defs>{defs_rad("lpd", "50%", "65%", "45%", [(0, "#FFF8C8", 0.95), (0.6, "#FFB85A", 0.35), (1, "#FF7E4A", 0)])}</defs>
+            <circle cx="32" cy="64" r="28" fill="url(#lpd)"/>
+            <path d="M32 4 C30 22, 34 38, 32 50" fill="none" stroke="{INK}" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M32 48 C42 54, 44 68, 32 80 C20 68, 22 54, 32 48 Z" fill="#FFE07D" stroke="{INK}" stroke-width="2.3"/>""",
+            64, 96,
+        ),
+        0.50, 0.04,
+    )
+    sprites["mycelium_arch"] = (
+        svg_to_pil(
+            f"""<path d="M14 114 C16 56, 36 16, 68 16 C100 16, 120 56, 122 114" fill="none" stroke="{INK}" stroke-width="12" stroke-linecap="round"/>
+            <path d="M14 114 C16 56, 36 16, 68 16 C100 16, 120 56, 122 114" fill="none" stroke="#7A5AA8" stroke-width="7" stroke-linecap="round"/>
+            <circle cx="40" cy="28" r="4" fill="#8AF4E6"/><circle cx="96" cy="28" r="4" fill="#8AF4E6"/>""",
+            136, 122,
+        ),
+        0.50, 0.96,
+    )
+    sprites["shroom_tiny_cluster"] = (
+        svg_to_pil(
+            f"""<path d="M16 44 L16 28 M28 44 L28 22 M40 44 L40 30" stroke="{INK}" stroke-width="2.8" stroke-linecap="round"/>
+            <path d="M8 30 C10 20, 22 20, 24 30 Z" fill="#7BF0E2" stroke="{INK}" stroke-width="1.8"/>
+            <path d="M20 24 C22 12, 34 12, 36 24 Z" fill="#C2A6FF" stroke="{INK}" stroke-width="1.8"/>
+            <path d="M32 32 C34 22, 46 22, 48 32 Z" fill="#92F2CE" stroke="{INK}" stroke-width="1.8"/>""",
+            56, 50,
+        ),
+        0.50, 0.94,
+    )
+    sprites["fg_vine_curtain"] = (
+        svg_to_pil(
+            f"""<path d="M16 4 C14 48, 22 92, 16 146 M48 4 C54 62, 44 108, 52 162 M84 4 C80 42, 88 86, 82 132"
+                  fill="none" stroke="#130926" stroke-width="6.5" stroke-linecap="round"/>
+            <ellipse cx="14" cy="48" rx="8" ry="14" fill="#180D2E"/>
+            <ellipse cx="50" cy="86" rx="9" ry="15" fill="#180D2E"/>
+            <ellipse cx="84" cy="64" rx="8" ry="14" fill="#180D2E"/>""",
+            102, 170,
+        ),
+        0.50, 0.04,
+    )
+
+    # 30. Aquatic / Pearl Tides / Abyssal Reef (+14)
+    sprites["coral_brain"] = (
+        svg_to_pil(
+            f"""<defs>{defs_grad("cbr", "0%", "0%", "0%", "100%", [(0, "#FFB0B8", 1), (1, "#C84E72", 1)])}</defs>
+            <path d="M12 68 C10 34, 28 16, 48 16 C68 16, 86 34, 84 68 Z" fill="url(#cbr)" stroke="{INK}" stroke-width="2.6"/>
+            <path d="M24 52 C28 38, 40 36, 44 48 M48 32 C54 24, 66 28, 66 42 M32 28 C38 20, 48 22, 50 30"
+                  fill="none" stroke="#FFE4EA" stroke-width="2.2" stroke-linecap="round" opacity="0.75"/>""",
+            96, 74,
+        ),
+        0.50, 0.94,
+    )
+    sprites["coral_staghorn"] = (
+        svg_to_pil(
+            f"""<defs>{defs_grad("csg", "0%", "100%", "0%", "0%", [(0, "#24869E", 1), (1, "#7EF0E0", 1)])}</defs>
+            <path d="M48 96 L48 56 M48 64 L26 40 M26 40 L18 22 M26 40 L36 24 M48 56 L48 16 M48 62 L70 38 M70 38 L78 20 M70 38 L58 22"
+                  fill="none" stroke="{INK}" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M48 96 L48 56 M48 64 L26 40 M26 40 L18 22 M26 40 L36 24 M48 56 L48 16 M48 62 L70 38 M70 38 L78 20 M70 38 L58 22"
+                  fill="none" stroke="url(#csg)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>""",
+            96, 102,
+        ),
+        0.50, 0.95,
+    )
+    sprites["coral_tube"] = (
+        svg_to_pil(
+            f"""<rect x="16" y="34" width="14" height="50" rx="6" fill="#F08A78" stroke="{INK}" stroke-width="2.3"/>
+            <ellipse cx="23" cy="34" rx="7" ry="3.5" fill="#5D2452" stroke="{INK}" stroke-width="1.8"/>
+            <rect x="34" y="18" width="16" height="66" rx="7" fill="#FFB272" stroke="{INK}" stroke-width="2.3"/>
+            <ellipse cx="42" cy="18" rx="8" ry="4" fill="#5D2452" stroke="{INK}" stroke-width="1.8"/>
+            <rect x="54" y="38" width="14" height="46" rx="6" fill="#E6728C" stroke="{INK}" stroke-width="2.3"/>
+            <ellipse cx="61" cy="38" rx="7" ry="3.5" fill="#5D2452" stroke="{INK}" stroke-width="1.8"/>""",
+            84, 90,
+        ),
+        0.50, 0.95,
+    )
+    sprites["sea_anemone_rose"] = (
+        svg_to_pil(
+            f"""<path d="M22 68 L26 46 L50 46 L54 68 Z" fill="#C4588E" stroke="{INK}" stroke-width="2.4"/>
+            <path d="M26 48 C18 34, 12 24, 14 14 M32 46 C28 30, 26 20, 28 10 M38 46 C38 28, 38 18, 38 8 M44 46 C48 30, 50 20, 48 10 M50 48 C58 34, 64 24, 62 14"
+                  fill="none" stroke="{INK}" stroke-width="6.2" stroke-linecap="round"/>
+            <path d="M26 48 C18 34, 12 24, 14 14 M32 46 C28 30, 26 20, 28 10 M38 46 C38 28, 38 18, 38 8 M44 46 C48 30, 50 20, 48 10 M50 48 C58 34, 64 24, 62 14"
+                  fill="none" stroke="#FF9EC4" stroke-width="3.2" stroke-linecap="round"/>
+            <circle cx="14" cy="13" r="3" fill="#FFF2DC"/><circle cx="28" cy="9" r="3" fill="#FFF2DC"/><circle cx="38" cy="7" r="3" fill="#FFF2DC"/><circle cx="48" cy="9" r="3" fill="#FFF2DC"/><circle cx="62" cy="13" r="3" fill="#FFF2DC"/>""",
+            76, 74,
+        ),
+        0.50, 0.95,
+    )
+    sprites["sea_anemone_teal"] = (
+        svg_to_pil(
+            f"""<path d="M22 68 L26 46 L50 46 L54 68 Z" fill="#2A7C9E" stroke="{INK}" stroke-width="2.4"/>
+            <path d="M26 48 C18 34, 12 24, 14 14 M34 46 C30 28, 30 18, 32 8 M42 46 C46 28, 46 18, 44 8 M50 48 C58 34, 64 24, 62 14"
+                  fill="none" stroke="{INK}" stroke-width="6.2" stroke-linecap="round"/>
+            <path d="M26 48 C18 34, 12 24, 14 14 M34 46 C30 28, 30 18, 32 8 M42 46 C46 28, 46 18, 44 8 M50 48 C58 34, 64 24, 62 14"
+                  fill="none" stroke="#6CF2E8" stroke-width="3.2" stroke-linecap="round"/>
+            <circle cx="14" cy="13" r="3" fill="#ECFFF8"/><circle cx="32" cy="7" r="3" fill="#ECFFF8"/><circle cx="44" cy="7" r="3" fill="#ECFFF8"/><circle cx="62" cy="13" r="3" fill="#ECFFF8"/>""",
+            76, 74,
+        ),
+        0.50, 0.95,
+    )
+    sprites["kelp_ribbon"] = (
+        svg_to_pil(
+            f"""<path d="M30 144 C18 118, 42 94, 24 68 C12 48, 34 28, 28 8 C38 26, 20 48, 34 72 C48 96, 26 120, 32 144 Z"
+                  fill="#44C2AC" stroke="{INK}" stroke-width="2.3" stroke-linejoin="round"/>""",
+            58, 150,
+        ),
+        0.50, 0.96,
+    )
+    sprites["conch_shell"] = (
+        svg_to_pil(
+            f"""<defs>{defs_grad("cn", "0%", "0%", "100%", "100%", [(0, "#FFF0D4", 1), (1, "#EC9886", 1)])}</defs>
+            <path d="M12 42 C10 26, 24 14, 44 16 C58 18, 68 28, 64 42 C52 48, 24 48, 12 42 Z" fill="url(#cn)" stroke="{INK}" stroke-width="2.4"/>
+            <path d="M24 22 L32 44 M38 18 L44 45 M52 22 L54 43" stroke="{INK}" stroke-width="1.8" opacity="0.6"/>""",
+            76, 56,
+        ),
+        0.50, 0.90,
+    )
+    star_pts = " ".join(
+        f"{28 + math.cos(i * math.pi / 5.0 - math.pi / 2.0) * (22 if i % 2 == 0 else 9):.1f},{28 + math.sin(i * math.pi / 5.0 - math.pi / 2.0) * (22 if i % 2 == 0 else 9):.1f}"
+        for i in range(10)
+    )
+    sprites["starfish_coral"] = (
+        svg_to_pil(
+            f"""<polygon points="{star_pts}" fill="#FF8A7A" stroke="{INK}" stroke-width="2.3" stroke-linejoin="round"/>
+            <circle cx="28" cy="28" r="3" fill="#FFF2DC"/>""",
+            56, 56,
+        ),
+        0.50, 0.72,
+    )
+    sprites["starfish_gold"] = (
+        svg_to_pil(
+            f"""<polygon points="{star_pts}" fill="#FFD264" stroke="{INK}" stroke-width="2.3" stroke-linejoin="round"/>
+            <circle cx="28" cy="28" r="3" fill="#FFFDF0"/>""",
+            56, 56,
+        ),
+        0.50, 0.72,
+    )
+    sprites["pearl_oyster"] = (
+        svg_to_pil(
+            f"""<path d="M10 62 C12 36, 32 34, 74 44 C68 62, 34 68, 10 62 Z" fill="#B284B4" stroke="{INK}" stroke-width="2.5"/>
+            <path d="M12 52 C10 24, 30 10, 56 14 C72 18, 76 30, 70 40 C50 32, 28 36, 12 52 Z" fill="#FBE8D2" stroke="{INK}" stroke-width="2.5"/>
+            <circle cx="44" cy="40" r="9" fill="#FFFDF4" stroke="{INK}" stroke-width="2.0"/>""",
+            84, 72,
+        ),
+        0.50, 0.90,
+    )
+    sprites["anchor_relic"] = (
+        svg_to_pil(
+            f"""<path d="M40 12 L40 72 M26 26 L54 26 M16 54 C20 72, 60 72, 64 54" fill="none" stroke="{INK}" stroke-width="7.0" stroke-linecap="round"/>
+            <path d="M40 12 L40 72 M26 26 L54 26 M16 54 C20 72, 60 72, 64 54" fill="none" stroke="#8C90AC" stroke-width="3.6" stroke-linecap="round"/>
+            <circle cx="40" cy="12" r="6" fill="none" stroke="{INK}" stroke-width="2.6"/>""",
+            80, 84,
+        ),
+        0.50, 0.94,
+    )
+    sprites["fish_b"] = (
+        svg_to_pil(
+            f"""<path d="M16 14 C28 6, 44 8, 52 14 C44 20, 28 22, 16 14 L6 20 L10 14 L6 8 Z"
+                  fill="#8CE8FA" stroke="{INK}" stroke-width="1.9" stroke-linejoin="round"/>
+            <circle cx="44" cy="13" r="1.5" fill="{INK}"/>""",
+            58, 28,
+        ),
+        0.50, 0.50,
+    )
+    sprites["fish_koi"] = (
+        svg_to_pil(
+            f"""<path d="M14 16 C26 6, 42 8, 48 16 C42 24, 26 26, 14 16 L6 22 L8 16 L6 10 Z"
+                  fill="#FFF8EC" stroke="{INK}" stroke-width="2.0" stroke-linejoin="round"/>
+            <circle cx="30" cy="14" r="5" fill="#FF7C58"/><circle cx="41" cy="15" r="1.6" fill="{INK}"/>""",
+            54, 32,
+        ),
+        0.50, 0.50,
+    )
+    sprites["seahorse"] = (
+        svg_to_pil(
+            f"""<path d="M24 12 C32 10, 36 18, 30 26 C26 32, 34 40, 26 48 C20 52, 16 46, 20 42"
+                  fill="none" stroke="{INK}" stroke-width="7.0" stroke-linecap="round"/>
+            <path d="M24 12 C32 10, 36 18, 30 26 C26 32, 34 40, 26 48 C20 52, 16 46, 20 42"
+                  fill="none" stroke="#FFC468" stroke-width="3.8" stroke-linecap="round"/>
+            <circle cx="28" cy="15" r="1.6" fill="{INK}"/>""",
+            44, 58,
+        ),
+        0.50, 0.50,
+    )
+    sprites["fg_kelp"] = (
+        svg_to_pil(
+            f"""<path d="M40 216 C24 166, 56 122, 34 74 C20 46, 42 18, 46 6 C54 30, 34 54, 48 86 C62 122, 38 172, 46 216 Z"
+                  fill="#120B26"/>""",
+            84, 222,
+        ),
+        0.50, 0.98,
+    )
+
+    # 31. Alpine / Crystal / Starlight Spire (+11)
+    sprites["pine_sapling"] = (
+        svg_to_pil(
+            f"""<rect x="33" y="84" width="10" height="24" rx="3" fill="#5A405C" stroke="{INK}" stroke-width="2.2"/>
+            <path d="M38 12 L64 56 C52 60, 44 60, 38 60 C32 60, 24 60, 12 56 Z" fill="#3B5D9E" stroke="{INK}" stroke-width="2.4"/>
+            <path d="M38 12 L52 34 C46 37, 42 32, 38 35 C34 32, 30 37, 24 34 Z" fill="#F2F8FF" stroke="{INK}" stroke-width="1.8"/>
+            <path d="M38 38 L68 88 C54 92, 44 92, 38 92 C32 92, 22 92, 8 88 Z" fill="#2E4A84" stroke="{INK}" stroke-width="2.4"/>""",
+            76, 114,
+        ),
+        0.50, 0.96,
+    )
+    sprites["frost_fern"] = (
+        svg_to_pil(
+            f"""<path d="M36 96 C34 68, 38 38, 44 12" fill="none" stroke="{INK}" stroke-width="3.0" stroke-linecap="round"/>
+            <path d="M36 78 C22 72, 14 62, 16 54 C24 58, 32 66, 36 72 Z" fill="#B8ECFA" stroke="{INK}" stroke-width="1.9"/>
+            <path d="M37 64 C52 58, 60 48, 58 40 C50 44, 42 52, 37 58 Z" fill="#DCF8FF" stroke="{INK}" stroke-width="1.9"/>
+            <path d="M39 42 C26 36, 20 28, 22 20 C30 24, 35 32, 39 36 Z" fill="#8CD4F4" stroke="{INK}" stroke-width="1.9"/>""",
+            72, 102,
+        ),
+        0.50, 0.95,
+    )
+    sprites["crystal_amethyst"] = (
+        svg_to_pil(
+            f"""<defs>{defs_grad("cam", "0%", "0%", "0%", "100%", [(0, "#F2DCFF", 1), (0.6, "#B282F6", 0.94), (1, "#6240B2", 0.98)])}</defs>
+            <polygon points="18,98 14,50 28,26 42,50 36,98" fill="url(#cam)" stroke="{INK}" stroke-width="2.3" stroke-linejoin="round"/>
+            <polygon points="36,98 34,36 50,8 66,38 58,98" fill="url(#cam)" stroke="{INK}" stroke-width="2.5" stroke-linejoin="round"/>
+            <line x1="49" y1="16" x2="45" y2="78" stroke="#FFFFFF" stroke-width="2.2" opacity="0.65" stroke-linecap="round"/>""",
+            80, 104,
+        ),
+        0.50, 0.96,
+    )
+    sprites["crystal_gold"] = (
+        svg_to_pil(
+            f"""<defs>{defs_grad("cgd", "0%", "0%", "0%", "100%", [(0, "#FFF8D2", 1), (0.6, "#FFD25A", 0.95), (1, "#D68238", 0.98)])}</defs>
+            <polygon points="18,84 14,44 28,24 40,46 34,84" fill="url(#cgd)" stroke="{INK}" stroke-width="2.3" stroke-linejoin="round"/>
+            <polygon points="34,84 34,32 48,10 62,34 54,84" fill="url(#cgd)" stroke="{INK}" stroke-width="2.5" stroke-linejoin="round"/>
+            <line x1="47" y1="18" x2="44" y2="66" stroke="#FFFFFF" stroke-width="2.0" opacity="0.7" stroke-linecap="round"/>""",
+            76, 90,
+        ),
+        0.50, 0.96,
+    )
+    sprites["crystal_arch"] = (
+        svg_to_pil(
+            f"""<polygon points="16,134 22,56 48,14 78,14 104,56 110,134 84,134 80,62 63,40 46,62 42,134"
+                  fill="#9AE6FA" stroke="{INK}" stroke-width="2.8" stroke-linejoin="round"/>
+            <path d="M48 14 L63 40 L78 14" fill="none" stroke="#FFFFFF" stroke-width="2.4" opacity="0.65"/>""",
+            126, 140,
+        ),
+        0.50, 0.97,
+    )
+    sprites["snow_mound"] = (
+        svg_to_pil(
+            f"""<defs>{defs_grad("snm", "0%", "0%", "0%", "100%", [(0, "#FFFFFF", 1), (1, "#C6DCF8", 1)])}</defs>
+            <path d="M10 48 C18 22, 42 14, 62 18 C82 22, 98 32, 106 48 Z" fill="url(#snm)" stroke="{INK}" stroke-width="2.4"/>""",
+            116, 54,
+        ),
+        0.50, 0.92,
+    )
+    sprites["snow_lantern"] = (
+        svg_to_pil(
+            f"""<rect x="34" y="62" width="16" height="44" rx="4" fill="#8C94BE" stroke="{INK}" stroke-width="2.4"/>
+            <rect x="26" y="34" width="32" height="30" rx="6" fill="#FFE68C" stroke="{INK}" stroke-width="2.4"/>
+            <path d="M14 38 L42 14 L70 38 Z" fill="#F2F8FF" stroke="{INK}" stroke-width="2.5" stroke-linejoin="round"/>""",
+            84, 112,
+        ),
+        0.50, 0.96,
+    )
+    sprites["ice_pillar"] = (
+        svg_to_pil(
+            f"""<polygon points="20,134 24,22 38,10 52,22 56,134" fill="#A6EAFA" stroke="{INK}" stroke-width="2.6" stroke-linejoin="round"/>
+            <line x1="36" y1="18" x2="34" y2="122" stroke="#FFFFFF" stroke-width="2.4" opacity="0.72"/>""",
+            76, 140,
+        ),
+        0.50, 0.97,
+    )
+    sprites["aurora_flower"] = (
+        svg_to_pil(
+            f"""<path d="M32 76 L32 34" stroke="{INK}" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M32 36 C16 30, 12 16, 22 10 C28 16, 30 26, 32 34 Z" fill="#7BF0C8" stroke="{INK}" stroke-width="2.0"/>
+            <path d="M32 36 C48 30, 52 16, 42 10 C36 16, 34 26, 32 34 Z" fill="#9E8CF6" stroke="{INK}" stroke-width="2.0"/>
+            <circle cx="32" cy="24" r="5" fill="#FFF8CE" stroke="{INK}" stroke-width="1.8"/>""",
+            64, 82,
+        ),
+        0.50, 0.95,
+    )
+    sprites["frost_grass"] = (
+        svg_to_pil(
+            f"""<path d="M22 58 C18 40, 12 24, 10 10 C16 22, 22 38, 24 58 Z" fill="#B2E4FA" stroke="{INK}" stroke-width="1.9"/>
+            <path d="M26 58 C26 36, 28 20, 32 6 C32 22, 30 38, 28 58 Z" fill="#E6F6FF" stroke="{INK}" stroke-width="1.9"/>
+            <path d="M30 58 C36 42, 42 28, 48 18 C42 32, 36 44, 32 58 Z" fill="#8CC4EA" stroke="{INK}" stroke-width="1.9"/>""",
+            58, 64,
+        ),
+        0.48, 0.95,
+    )
+    sprites["fg_pine_bough"] = (
+        svg_to_pil(
+            f"""<path d="M6 12 L156 12 L148 56 L124 38 L104 68 L84 44 L56 76 L34 46 L10 62 Z" fill="#151030"/>""",
+            162, 84,
+        ),
+        0.50, 0.08,
+    )
+
+    # 32. Environmental Architecture, Ruins & Shrines (+10)
+    sprites["broken_pillar"] = (
+        svg_to_pil(
+            f"""<defs>{defs_grad("bp", "0%", "0%", "0%", "100%", [(0, "#ACA4CE", 1), (1, "#5E5686", 1)])}</defs>
+            <path d="M24 128 L26 38 L44 26 L62 42 L66 128 Z" fill="url(#bp)" stroke="{INK}" stroke-width="2.6" stroke-linejoin="round"/>
+            <path d="M30 56 L58 52 M28 90 L60 86" stroke="{INK}" stroke-width="2.0" opacity="0.5"/>
+            <path d="M24 44 C32 32, 48 30, 56 38 C46 42, 36 40, 24 44 Z" fill="#77D488" stroke="{INK}" stroke-width="1.9"/>""",
+            90, 134,
+        ),
+        0.50, 0.96,
+    )
+    sprites["moss_column"] = (
+        svg_to_pil(
+            f"""<rect x="26" y="16" width="34" height="148" rx="4" fill="#8C84B4" stroke="{INK}" stroke-width="2.8"/>
+            <rect x="18" y="10" width="50" height="16" rx="4" fill="#A69ED0" stroke="{INK}" stroke-width="2.4"/>
+            <path d="M24 26 C36 22, 48 26, 60 22 C54 34, 42 30, 32 36 Z" fill="#78D486" stroke="{INK}" stroke-width="2.0"/>""",
+            86, 170,
+        ),
+        0.50, 0.97,
+    )
+    sprites["shrine_pedestal"] = (
+        svg_to_pil(
+            f"""<path d="M18 74 L24 38 L76 38 L82 74 Z" fill="#7E76A8" stroke="{INK}" stroke-width="2.6"/>
+            <rect x="14" y="28" width="72" height="14" rx="5" fill="#B2AAD8" stroke="{INK}" stroke-width="2.4"/>""",
+            100, 80,
+        ),
+        0.50, 0.95,
+    )
+    sprites["shrine_beacon_off"] = (
+        svg_to_pil(
+            f"""<path d="M34 148 L42 62 L78 62 L86 148 Z" fill="#746C9E" stroke="{INK}" stroke-width="2.8"/>
+            <circle cx="60" cy="44" r="22" fill="#463E70" stroke="{INK}" stroke-width="2.8"/>
+            <circle cx="60" cy="44" r="9" fill="#9E94CE"/>""",
+            120, 156,
+        ),
+        0.50, 0.96,
+    )
+    sprites["shrine_beacon_on"] = (
+        svg_to_pil(
+            f"""<defs>{defs_rad("sb_on", "50%", "30%", "50%", [(0, "#FFFFFF", 0.98), (0.5, "#FFE480", 0.55), (1, "#FF9A48", 0.0)])}</defs>
+            <circle cx="60" cy="44" r="54" fill="url(#sb_on)"/>
+            <path d="M34 148 L42 62 L78 62 L86 148 Z" fill="#8C84B8" stroke="{INK}" stroke-width="2.8"/>
+            <circle cx="60" cy="44" r="22" fill="#FFE680" stroke="{INK}" stroke-width="2.8"/>
+            <circle cx="60" cy="44" r="10" fill="#FFFDF4"/>""",
+            120, 156,
+        ),
+        0.50, 0.96,
+    )
+    sprites["stepping_stone"] = (
+        svg_to_pil(
+            f"""<path d="M10 34 C12 20, 28 14, 46 14 C64 14, 80 20, 82 34 Z" fill="#9C94C4" stroke="{INK}" stroke-width="2.5"/>
+            <path d="M28 24 L64 24" stroke="#E4DCFA" stroke-width="2.0" opacity="0.7" stroke-linecap="round"/>""",
+            92, 42,
+        ),
+        0.50, 0.90,
+    )
+    sprites["ruin_obelisk"] = (
+        svg_to_pil(
+            f"""<polygon points="24,142 30,28 44,10 58,28 64,142" fill="#7D75A6" stroke="{INK}" stroke-width="2.6" stroke-linejoin="round"/>
+            <circle cx="44" cy="44" r="6" fill="#78F0E4" stroke="{INK}" stroke-width="1.8"/>
+            <path d="M44 62 L44 114" stroke="#A6ECE6" stroke-width="2.2" opacity="0.6" stroke-dasharray="6 6"/>""",
+            88, 148,
+        ),
+        0.50, 0.97,
+    )
+    sprites["rope_lantern"] = (
+        svg_to_pil(
+            f"""<defs>{defs_rad("rl", "50%", "64%", "42%", [(0, "#FFF6B8", 0.95), (0.6, "#FFB858", 0.35), (1, "#FF7840", 0)])}</defs>
+            <circle cx="32" cy="56" r="28" fill="url(#rl)"/>
+            <line x1="32" y1="4" x2="32" y2="38" stroke="{INK}" stroke-width="2.6" stroke-linecap="round"/>
+            <rect x="22" y="38" width="20" height="28" rx="6" fill="#FFE688" stroke="{INK}" stroke-width="2.4"/>""",
+            64, 90,
+        ),
+        0.50, 0.04,
+    )
+    sprites["wind_chime"] = (
+        svg_to_pil(
+            f"""<path d="M14 14 Q32 8 50 14" fill="none" stroke="{INK}" stroke-width="3.4" stroke-linecap="round"/>
+            <rect x="18" y="18" width="5" height="36" rx="2" fill="#A6ECE4" stroke="{INK}" stroke-width="1.6"/>
+            <rect x="29" y="18" width="5" height="46" rx="2" fill="#FFF0C4" stroke="{INK}" stroke-width="1.6"/>
+            <rect x="40" y="18" width="5" height="32" rx="2" fill="#C4B6FA" stroke="{INK}" stroke-width="1.6"/>""",
+            64, 72,
+        ),
+        0.50, 0.12,
+    )
+    sprites["wood_bridge_post"] = (
+        svg_to_pil(
+            f"""<rect x="20" y="20" width="16" height="72" rx="4" fill="#7D5A66" stroke="{INK}" stroke-width="2.4"/>
+            <path d="M18 22 C24 14, 34 14, 38 22 Z" fill="#82D68C" stroke="{INK}" stroke-width="2.0"/>""",
+            56, 98,
+        ),
+        0.50, 0.95,
+    )
+
+    # 33. Interactive Entities, Pickups & Mechanics (+8)
+    sprites["glimmer_prism"] = (
+        svg_to_pil(
+            f"""<defs>{defs_rad("gp", "50%", "50%", "50%", [(0, "#FFFFFF", 0.96), (0.45, "#FFA4EC", 0.55), (1, "#74E6FA", 0)])}</defs>
+            <circle cx="32" cy="32" r="28" fill="url(#gp)"/>
+            <polygon points="32,8 48,32 32,56 16,32" fill="#FFFDF6" stroke="{INK}" stroke-width="2.3" stroke-linejoin="round"/>
+            <polygon points="32,14 42,32 32,50 22,32" fill="#FFD874"/>""",
+            64, 64,
+        ),
+        0.50, 0.50,
+    )
+    sprites["glimmer_sun"] = (
+        svg_to_pil(
+            f"""<defs>{defs_rad("gs", "50%", "50%", "50%", [(0, "#FFFFFF", 0.95), (0.5, "#FFE066", 0.5), (1, "#FF9A38", 0)])}</defs>
+            <circle cx="28" cy="28" r="24" fill="url(#gs)"/>
+            <path d="M28 8 C31 21, 35 25, 48 28 C35 31, 31 35, 28 48 C25 35, 21 31, 8 28 C21 25, 25 21, 28 8 Z"
+                  fill="#FFF8C8" stroke="{INK}" stroke-width="2.0" stroke-linejoin="round"/>""",
+            56, 56,
+        ),
+        0.50, 0.50,
+    )
+    sprites["jelly_emerald"] = (
+        svg_to_pil(
+            f"""<defs>{defs_rad("jbe", "50%", "35%", "60%", [(0, "#ECFFF8", 0.95), (0.6, "#6AF2CE", 0.85), (1, "#389EB8", 0.9)])}</defs>
+            <path d="M36 62 C32 78, 40 90, 34 104 M56 64 C58 80, 52 92, 58 106 M76 62 C80 78, 72 90, 78 104"
+                  fill="none" stroke="#76F0D8" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M16 56 C16 24, 36 12, 56 12 C76 12, 96 24, 96 56 C84 62, 72 56, 64 60 C56 64, 48 56, 40 60 C32 64, 24 60, 16 56 Z"
+                  fill="url(#jbe)" stroke="{INK}" stroke-width="2.8" stroke-linejoin="round"/>""",
+            112, 112,
+        ),
+        0.50, 0.52,
+    )
+    sprites["bouncecap_gold"] = (
+        svg_to_pil(
+            f"""<defs>{defs_grad("capg", "0%", "0%", "0%", "100%", [(0, "#FFF08A", 1), (0.6, "#FFA848", 1), (1, "#D66038", 1)])}</defs>
+            <path d="M52 104 C50 86, 52 68, 54 54 L74 54 C76 68, 78 86, 76 104 Z" fill="#FFF2DA" stroke="{INK}" stroke-width="2.8"/>
+            <ellipse cx="64" cy="56" rx="46" ry="13" fill="#E8CA9E" stroke="{INK}" stroke-width="2.6"/>
+            <path d="M14 54 C14 22, 38 10, 64 10 C90 10, 114 22, 114 54 C96 47, 32 47, 14 54 Z"
+                  fill="url(#capg)" stroke="{INK}" stroke-width="3" stroke-linejoin="round"/>
+            <circle cx="44" cy="28" r="6.5" fill="#FFFDF4"/><circle cx="78" cy="26" r="5.5" fill="#FFFDF4"/>""",
+            128, 112,
+        ),
+        0.50, 0.93,
+    )
+    sprites["prickle_thorns"] = (
+        svg_to_pil(
+            f"""<path d="M10 42 C24 28, 56 28, 70 42" fill="none" stroke="{INK}" stroke-width="5.5" stroke-linecap="round"/>
+            <path d="M18 36 L14 22 L24 32 M38 30 L40 14 L46 30 M58 34 L66 20 L64 36" fill="#A63C74" stroke="{INK}" stroke-width="2.0" stroke-linejoin="round"/>""",
+            80, 48,
+        ),
+        0.50, 0.90,
+    )
+    sprites["wind_totem"] = (
+        svg_to_pil(
+            f"""<path d="M24 108 L28 24 C30 14, 54 14, 56 24 L60 108 Z" fill="#9098C8" stroke="{INK}" stroke-width="2.6"/>
+            <path d="M36 42 C44 36, 50 44, 44 50 C38 54, 34 48, 38 44" fill="none" stroke="#E0FAFF" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M36 68 C44 62, 50 70, 44 76" fill="none" stroke="#E0FAFF" stroke-width="2.4" stroke-linecap="round"/>""",
+            84, 114,
+        ),
+        0.50, 0.96,
+    )
+    sprites["shield_dew"] = (
+        svg_to_pil(
+            f"""<defs>{defs_rad("sdw", "50%", "50%", "50%", [(0, "#FFFFFF", 0.95), (0.55, "#7CEEFF", 0.55), (1, "#5298F0", 0)])}</defs>
+            <circle cx="32" cy="32" r="28" fill="url(#sdw)"/>
+            <circle cx="32" cy="32" r="18" fill="#A6F6FF" fill-opacity="0.72" stroke="{INK}" stroke-width="2.4"/>
+            <path d="M23 24 C27 18, 36 18, 40 22" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round"/>""",
+            64, 64,
+        ),
+        0.50, 0.50,
+    )
+    sprites["star_relic"] = (
+        svg_to_pil(
+            f"""<defs>{defs_rad("srl", "50%", "50%", "50%", [(0, "#FFFDF2", 0.98), (0.5, "#FFD264", 0.5), (1, "#C882FA", 0)])}</defs>
+            <circle cx="36" cy="36" r="32" fill="url(#srl)"/>
+            <path d="M36 10 L43 27 L62 29 L47 41 L52 60 L36 49 L20 60 L25 41 L10 29 L29 27 Z"
+                  fill="#FFE680" stroke="{INK}" stroke-width="2.4" stroke-linejoin="round"/>""",
+            72, 72,
+        ),
+        0.50, 0.50,
+    )
+
+    # 34. Ambient Creatures, FX & Expressive UI/HUD (+11 -> Total 110+ sprites!)
+    sprites["butterfly_gold"] = (
+        svg_to_pil(
+            f"""<path d="M24 22 C12 8, 4 14, 8 24 C10 30, 18 28, 24 24 Z" fill="#FFD86B" stroke="{INK}" stroke-width="1.8"/>
+            <path d="M24 22 C36 8, 44 14, 40 24 C38 30, 30 28, 24 24 Z" fill="#FFB258" stroke="{INK}" stroke-width="1.8"/>
+            <ellipse cx="24" cy="23" rx="2.2" ry="6" fill="{INK}"/>""",
+            48, 38,
+        ),
+        0.50, 0.50,
+    )
+    sprites["butterfly_blue"] = (
+        svg_to_pil(
+            f"""<path d="M24 22 C12 8, 4 14, 8 24 C10 30, 18 28, 24 24 Z" fill="#82E6FA" stroke="{INK}" stroke-width="1.8"/>
+            <path d="M24 22 C36 8, 44 14, 40 24 C38 30, 30 28, 24 24 Z" fill="#A696FA" stroke="{INK}" stroke-width="1.8"/>
+            <ellipse cx="24" cy="23" rx="2.2" ry="6" fill="{INK}"/>""",
+            48, 38,
+        ),
+        0.50, 0.50,
+    )
+    sprites["firefly_sprite"] = (
+        svg_to_pil(
+            f"""<defs>{defs_rad("ff", "50%", "50%", "50%", [(0, "#FFFCE0", 1), (0.45, "#FFE266", 0.55), (1, "#FFB238", 0)])}</defs>
+            <circle cx="20" cy="20" r="18" fill="url(#ff)"/>
+            <circle cx="20" cy="20" r="4.2" fill="#FFFDF0" stroke="{INK}" stroke-width="1.4"/>""",
+            40, 40,
+        ),
+        0.50, 0.50,
+    )
+    sprites["dragonfly"] = (
+        svg_to_pil(
+            f"""<ellipse cx="24" cy="18" rx="12" ry="4" fill="#C4F8FF" stroke="{INK}" stroke-width="1.5"/>
+            <ellipse cx="26" cy="24" rx="10" ry="3.5" fill="#C4F8FF" stroke="{INK}" stroke-width="1.5"/>
+            <path d="M12 22 L40 22" stroke="#46B8B0" stroke-width="4.0" stroke-linecap="round"/>
+            <path d="M12 22 L40 22" stroke="{INK}" stroke-width="1.6" stroke-linecap="round"/>""",
+            48, 36,
+        ),
+        0.50, 0.50,
+    )
+    sprites["bird_silhouette"] = (
+        svg_to_pil(
+            f"""<path d="M6 22 C16 10, 24 14, 28 20 C32 14, 40 10, 50 22 C40 16, 32 20, 28 24 C24 20, 16 16, 6 22 Z" fill="#2A2048"/>""",
+            56, 32,
+        ),
+        0.50, 0.50,
+    )
+    sprites["ring_halo"] = (
+        svg_to_pil(
+            f"""<circle cx="48" cy="48" r="38" fill="none" stroke="#FFFFFF" stroke-width="5.5" opacity="0.9"/>
+            <circle cx="48" cy="48" r="32" fill="none" stroke="#FFE89E" stroke-width="2.2" opacity="0.6"/>""",
+            96, 96,
+        ),
+        0.50, 0.50,
+    )
+    sprites["spark_star"] = (
+        svg_to_pil(
+            f"""<path d="M18 2 L22 14 L34 18 L22 22 L18 34 L14 22 L2 18 L14 14 Z" fill="#FFFFFF"/>""",
+            36, 36,
+        ),
+        0.50, 0.50,
+    )
+    sprites["eye_happy"] = (
+        svg_to_pil(
+            f"""<path d="M7 20 Q16 10 25 20" fill="none" stroke="{INK}" stroke-width="3.6" stroke-linecap="round"/>""",
+            32, 32,
+        ),
+        0.50, 0.50,
+    )
+    sprites["hud_shield"] = (
+        svg_to_pil(
+            f"""<path d="M22 6 C32 10, 36 16, 35 26 C33 34, 22 40, 22 40 C22 40, 11 34, 9 26 C8 16, 12 10, 22 6 Z"
+                  fill="#88F0FF" stroke="{INK}" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M18 16 L26 16" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>""",
+            44, 44,
+        ),
+        0.50, 0.50,
+    )
+    sprites["hud_distance"] = (
+        svg_to_pil(
+            f"""<circle cx="22" cy="22" r="15" fill="#FBE8BE" stroke="{INK}" stroke-width="2.4"/>
+            <polygon points="22,10 27,22 22,34 17,22" fill="#EB6E5B" stroke="{INK}" stroke-width="1.8"/>""",
+            44, 44,
+        ),
+        0.50, 0.50,
+    )
+    sprites["icon_flutter"] = (
+        svg_to_pil(
+            f"""<path d="M8 22 C14 12, 20 14, 22 22 C24 14, 30 12, 36 22" fill="none" stroke="{INK}" stroke-width="2.8" stroke-linecap="round"/>
+            <path d="M22 30 L22 14 M16 20 L22 14 L28 20" fill="none" stroke="{INK}" stroke-width="2.6" stroke-linecap="round"/>""",
+            44, 44,
+        ),
+        0.50, 0.50,
+    )
+
+    # Extra biome micro-flora variants so fields never look stamped (+12 -> 108+ total!)
+    sprites["tall_grass_tuft"] = (
+        svg_to_pil(
+            f"""<path d="M14 58 C12 40, 8 24, 6 12 C12 24, 16 40, 18 58 Z" fill="#5CC486" stroke="{INK}" stroke-width="1.8"/>
+            <path d="M22 58 C22 38, 24 20, 28 8 C26 22, 26 40, 25 58 Z" fill="#8EE27E" stroke="{INK}" stroke-width="1.8"/>
+            <path d="M30 58 C34 42, 40 28, 46 18 C40 30, 34 44, 32 58 Z" fill="#46A684" stroke="{INK}" stroke-width="1.8"/>""",
+            52, 62,
+        ),
+        0.50, 0.95,
+    )
+    sprites["pebble_cluster"] = (
+        svg_to_pil(
+            f"""<ellipse cx="22" cy="24" rx="14" ry="9" fill="#8C86AE" stroke="{INK}" stroke-width="2.2"/>
+            <ellipse cx="42" cy="26" rx="10" ry="7" fill="#6E6892" stroke="{INK}" stroke-width="2.2"/>
+            <ellipse cx="32" cy="18" rx="8" ry="5" fill="#AAA4CC" stroke="{INK}" stroke-width="2.0"/>""",
+            60, 38,
+        ),
+        0.50, 0.88,
+    )
+    sprites["sprout_twin"] = (
+        svg_to_pil(
+            f"""<path d="M24 44 C24 30, 24 22, 24 16" fill="none" stroke="{INK}" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M24 24 C14 22, 8 14, 12 10 C18 10, 22 16, 24 22 Z" fill="#A6EA84" stroke="{INK}" stroke-width="1.9"/>
+            <path d="M24 24 C34 22, 40 14, 36 10 C30 10, 26 16, 24 22 Z" fill="#77D48E" stroke="{INK}" stroke-width="1.9"/>""",
+            48, 48,
+        ),
+        0.50, 0.94,
+    )
+    sprites["sun_reed"] = (
+        svg_to_pil(
+            f"""<path d="M24 114 C22 80, 26 46, 24 18" fill="none" stroke="{INK}" stroke-width="2.8" stroke-linecap="round"/>
+            <ellipse cx="24" cy="18" rx="6" ry="12" fill="#FFE078" stroke="{INK}" stroke-width="2.0"/>
+            <path d="M23 74 C14 66, 10 54, 14 44 C18 52, 22 62, 23 70 Z" fill="#67C78C" stroke="{INK}" stroke-width="1.9"/>""",
+            48, 120,
+        ),
+        0.50, 0.96,
+    )
+    sprites["coral_plate"] = (
+        svg_to_pil(
+            f"""<path d="M12 42 C10 26, 24 16, 44 16 C64 16, 78 26, 76 42 C60 48, 28 48, 12 42 Z" fill="#FF9C88" stroke="{INK}" stroke-width="2.4"/>
+            <path d="M22 36 C28 24, 48 22, 62 32" fill="none" stroke="#FFE2D4" stroke-width="2.2" stroke-linecap="round"/>""",
+            88, 56,
+        ),
+        0.50, 0.90,
+    )
+    sprites["sea_sponge"] = (
+        svg_to_pil(
+            f"""<rect x="20" y="16" width="24" height="54" rx="10" fill="#F2C864" stroke="{INK}" stroke-width="2.4"/>
+            <circle cx="28" cy="30" r="3" fill="#B87E38"/><circle cx="36" cy="44" r="3.5" fill="#B87E38"/><circle cx="28" cy="54" r="2.5" fill="#B87E38"/>""",
+            64, 76,
+        ),
+        0.50, 0.94,
+    )
+    sprites["ice_shard_small"] = (
+        svg_to_pil(
+            f"""<polygon points="14,56 18,16 28,6 38,18 42,56" fill="#C4F4FF" stroke="{INK}" stroke-width="2.2" stroke-linejoin="round"/>""",
+            56, 60,
+        ),
+        0.50, 0.95,
+    )
+    sprites["snow_fern"] = (
+        svg_to_pil(
+            f"""<path d="M30 82 C28 56, 32 32, 36 12" fill="none" stroke="{INK}" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M30 62 C18 58, 12 48, 14 42 C22 46, 28 54, 30 58 Z" fill="#D8F0FF" stroke="{INK}" stroke-width="1.9"/>
+            <path d="M32 46 C44 42, 50 32, 48 26 C40 30, 34 38, 32 42 Z" fill="#B0DAF8" stroke="{INK}" stroke-width="1.9"/>""",
+            62, 88,
+        ),
+        0.50, 0.95,
+    )
+    sprites["ruin_tablet"] = (
+        svg_to_pil(
+            f"""<rect x="16" y="12" width="44" height="64" rx="8" fill="#8C84B4" stroke="{INK}" stroke-width="2.6"/>
+            <path d="M26 28 L50 28 M26 42 L44 42 M26 56 L50 56" stroke="#DCD4F4" stroke-width="2.2" stroke-linecap="round"/>""",
+            76, 82,
+        ),
+        0.50, 0.95,
+    )
+    sprites["amber_gem_flora"] = (
+        svg_to_pil(
+            f"""<path d="M32 76 C30 58, 34 44, 32 28" fill="none" stroke="{INK}" stroke-width="2.6" stroke-linecap="round"/>
+            <polygon points="32,12 42,26 32,38 22,26" fill="#FFB258" stroke="{INK}" stroke-width="2.2"/>""",
+            64, 82,
+        ),
+        0.50, 0.95,
+    )
+    sprites["moon_fern"] = (
+        svg_to_pil(
+            f"""<path d="M32 96 C28 66, 34 38, 42 14" fill="none" stroke="{INK}" stroke-width="2.8" stroke-linecap="round"/>
+            <path d="M32 72 C18 66, 12 56, 16 48 C24 52, 30 60, 32 68 Z" fill="#B6A4F8" stroke="{INK}" stroke-width="1.9"/>
+            <path d="M34 52 C48 46, 54 36, 50 28 C42 32, 36 40, 34 48 Z" fill="#D8CEFF" stroke="{INK}" stroke-width="1.9"/>""",
+            66, 102,
+        ),
+        0.50, 0.95,
+    )
+    sprites["dawn_petal_cluster"] = (
+        svg_to_pil(
+            f"""<circle cx="22" cy="30" r="8" fill="#FFC4D8" stroke="{INK}" stroke-width="1.9"/>
+            <circle cx="38" cy="28" r="8" fill="#FFE690" stroke="{INK}" stroke-width="1.9"/>
+            <circle cx="30" cy="18" r="8" fill="#FFA8C4" stroke="{INK}" stroke-width="1.9"/>""",
+            60, 46,
+        ),
+        0.50, 0.90,
+    )
+
     return sprites
 
 
 def pack_atlas(sprites: dict):
-    W, H = 1024, 1024
+    W, H = 2048, 2048
     PAD = 6
     atlas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     items = sorted(sprites.items(), key=lambda kv: -kv[1][0].height)
@@ -740,7 +1698,7 @@ def pack_atlas(sprites: dict):
         if sh > row_h:
             row_h = sh
 
-    # Premultiply alpha cleanly so GPU bilinear filtering never bleeds dark fringes
+    # Premultiply alpha with accurate rounding so GPU filtering & ASTC blocks have zero fringe artifacts
     px = atlas.load()
     for py in range(H):
         for px_i in range(W):
@@ -749,7 +1707,7 @@ def pack_atlas(sprites: dict):
                 px[px_i, py] = (0, 0, 0, 0)
             elif a < 255:
                 f = a / 255.0
-                px[px_i, py] = (int(r * f), int(g * f), int(b * f), a)
+                px[px_i, py] = (int(r * f + 0.5), int(g * f + 0.5), int(b * f + 0.5), a)
 
     atlas.save(os.path.join(OUT_DIR, "atlas.png"))
     with open(os.path.join(OUT_DIR, "atlas.txt"), "w") as f:
@@ -894,9 +1852,42 @@ def build_font():
     print(f"Built NotoSerif font atlas ({len(glyphs)} glyphs)")
 
 
+def compress_ktx2():
+    """Compress textures into hardware-native ASTC KTX2 with full mipmap pyramids for mobile."""
+    import shutil
+    if not shutil.which("ktx"):
+        print("ktx CLI not found, skipping KTX2 ASTC compression")
+        return
+    specs = [
+        ("atlas.png", "atlas.ktx2", "ASTC_4x4_UNORM_BLOCK", "thorough", True),
+        ("font.png",  "font.ktx2",  "ASTC_4x4_UNORM_BLOCK", "thorough", True),
+        ("paper.png", "paper.ktx2", "ASTC_6x6_UNORM_BLOCK", "medium", True),
+        ("marks.png", "marks.ktx2", "ASTC_6x6_UNORM_BLOCK", "medium", True),
+    ]
+    for src_name, dst_name, fmt, qual, gen_mips in specs:
+        src = os.path.join(OUT_DIR, src_name)
+        dst = os.path.join(OUT_DIR, dst_name)
+        cmd = [
+            "ktx", "create",
+            "--format", fmt,
+            "--assign-tf", "linear",
+            "--astc-quality", qual,
+        ]
+        if gen_mips:
+            cmd += ["--generate-mipmap", "--mipmap-filter", "tent"]
+        cmd += [src, dst]
+        subprocess.run(cmd, check=True)
+        sz_kb = os.path.getsize(dst) / 1024.0
+        png_kb = os.path.getsize(src) / 1024.0
+        print(f"Compressed {dst_name} ({fmt}, mips={gen_mips}): {sz_kb:.1f} KB (PNG {png_kb:.1f} KB)")
+
+
 if __name__ == "__main__":
+    import sys
     sprites = build_sprites()
     pack_atlas(sprites)
     build_paper()
     build_marks()
     build_font()
+    if "--no-ktx" not in sys.argv:
+        compress_ktx2()

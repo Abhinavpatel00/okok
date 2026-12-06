@@ -44,15 +44,14 @@ fi
 if [ "${DAWN_PROFILE:-0}" = "1" ]; then
     CFLAGS="$CFLAGS -DDAWN_PROFILE"
 fi
-INC="-Isrc -Iexternal -I$OUT -I$MUGFX/mobile -I$(dirname "$GLUE") -I$MUGFX/desktop/external/vulkan/include -I$MUGFX/desktop/external/mu_lib"
+INC="-Isrc -Iexternal -I$OUT -I$MUGFX/mobile -I$(dirname "$GLUE") -I$MUGFX/desktop/external/vulkan/include -I$MUGFX/mu_lib"
 LDFLAGS="-Wl,--no-undefined -Wl,--fatal-warnings -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
 
 CC="$TC/aarch64-linux-android${API}-clang"
 rm -rf "$OUT/lib" "$OUT/assets" build/obj_apk
 mkdir -p "$OUT/lib/$ABI" "$OUT/assets/art" build/obj_apk
 
-for f in src/mobile_main.c src/assets.c src/world.c src/levels.c src/physics.c src/blobs.c src/entities.c \
-         "$MUGFX/mobile/vk_mobile.c" "$MUGFX/desktop/external/mu_lib/mu.c"; do
+for f in src/dawnlings.c "$MUGFX/mobile/vk_mobile.c"; do
     $CC $CFLAGS $INC -c -o "build/obj_apk/$(basename "$f" .c).o" "$f"
 done
 $CC -std=c11 -O2 -fPIC -I"$(dirname "$GLUE")" -c -o build/obj_apk/glue.o "$GLUE"
@@ -61,7 +60,9 @@ $CC -shared $LDFLAGS -o "$OUT/lib/$ABI/libdawnlings.so" build/obj_apk/*.o \
 echo "   $ABI: $(du -h "$OUT/lib/$ABI/libdawnlings.so" | cut -f1)"
 
 echo "== 3/4 assets + package"
-cp art/atlas.png art/atlas.txt art/paper.png art/marks.png art/font.png art/font.txt "$OUT/assets/art/"
+cp art/atlas.ktx2 art/paper.ktx2 art/marks.ktx2 art/font.ktx2 \
+   art/atlas.png art/atlas.txt art/paper.png art/marks.png art/font.png art/font.txt \
+   "$OUT/assets/art/"
 "$BT/aapt2" link -o "$OUT/base.apk" -I "$PLATFORM" \
     --manifest AndroidManifest.xml \
     -A "$OUT/assets" \

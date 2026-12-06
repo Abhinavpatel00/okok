@@ -1,8 +1,8 @@
 // dawn.slang — Dawnlings watercolor, ink & atmospheric diorama shaders
-#include "../../mugfx/desktop/external/mu_lib/mu/shaders/common.slang"
-#include "../../mugfx/desktop/external/mu_lib/mu/shaders/dispatch.slang"
-#include "../../mugfx/desktop/external/mu_lib/mu/shaders/post.slang"
-#include "../../mugfx/desktop/external/mu_lib/mu/shaders/format.slang"
+#include "../../mugfx/mu_lib/mu/shaders/common.slang"
+#include "../../mugfx/mu_lib/mu/shaders/dispatch.slang"
+#include "../../mugfx/mu_lib/mu/shaders/post.slang"
+#include "../../mugfx/mu_lib/mu/shaders/format.slang"
 
 [[vk::binding(0, 0)]] Texture2D         g_textures[];
 [[vk::binding(1, 0)]] SamplerState      g_samplers[];
@@ -32,7 +32,10 @@ struct FrameData {
     float4 waters[8];     // x0, x1, y_surf, y_bot
 
     uint   water_count;
-    uint   sdf_id;
+    uint   sdf_id0;
+    uint   sdf_id1;
+    uint   sdf_id2;
+    uint   sdf_id3;
     uint   wake_id;
     uint   pal_id;
     uint   paper_id;
@@ -41,8 +44,9 @@ struct FrameData {
     uint   linear_samp;
     uint   nearest_samp;
     uint   mirror_samp;
-    uint   pad0;
+    uint   font_id;
     uint   pad1;
+    uint   pad2;
 };
 
 struct SpriteRec {
@@ -116,8 +120,9 @@ float3 dusk_map(FrameData *fd, float3 c) {
 }
 
 float3 wake_mix(FrameData *fd, float3 col, float2 wp, float4 pa, float4 pb) {
+    float2 wuv = float2((wp.x - fd.world_dim.x) / fd.world_dim.y, wp.y / 2688.0);
     float wk = g_textures[NonUniformResourceIndex(fd.wake_id)].SampleLevel(
-        g_samplers[NonUniformResourceIndex(fd.linear_samp)], wp / fd.world_dim.xy, 0.0).r;
+        g_samplers[NonUniformResourceIndex(fd.linear_samp)], wuv, 0.0).r;
     float wn = wk + (pa.a - 0.5) * 0.08 + (pb.b - 0.5) * 0.06;
     float wv = smoothstep(0.45, 0.55, wn);
     col = lerp(dusk_map(fd, col), col * fd.tint_night.rgb, wv);
@@ -132,9 +137,15 @@ float2 screen_to_world(FrameData *fd, float2 uv) {
 }
 
 float2 sdf_sample(FrameData *fd, float2 wp) {
-    float2 uv = (wp / fd.world_dim.z + 0.5) / fd.grid_dim.xy;
-    return g_textures[NonUniformResourceIndex(fd.sdf_id)].SampleLevel(
-        g_samplers[NonUniformResourceIndex(fd.linear_samp)], uv, 0.0).rg;
+    float lx = wp.x - fd.world_dim.x;
+    int ci = clamp(int(floor(lx / 1024.0)), 0, 3);
+    float chunk_x = lx - float(ci) * 1024.0 + 32.0;
+    float2 uv = (float2(chunk_x, wp.y) / fd.world_dim.z + 0.5) / fd.grid_dim.xy;
+    SamplerState ls = g_samplers[NonUniformResourceIndex(fd.linear_samp)];
+    if (ci == 0) return g_textures[NonUniformResourceIndex(fd.sdf_id0)].SampleLevel(ls, uv, 0.0).rg;
+    if (ci == 1) return g_textures[NonUniformResourceIndex(fd.sdf_id1)].SampleLevel(ls, uv, 0.0).rg;
+    if (ci == 2) return g_textures[NonUniformResourceIndex(fd.sdf_id2)].SampleLevel(ls, uv, 0.0).rg;
+    return g_textures[NonUniformResourceIndex(fd.sdf_id3)].SampleLevel(ls, uv, 0.0).rg;
 }
 
 // ---- 1. SKY & PARALLAX WATERCOLOR HILLS ----
@@ -157,7 +168,7 @@ float4 fs_sky(ScreenOut i) : SV_Target0 {
         float par = fd.hills_base[k].z;
         float zf = 1.0 + (zoom - 1.0) * min(1.0, par * 1.6);
         float2 q = s / zf;
-        X[k] = q.x + fd.cam.x * par;
+        X[k] = q.x + (fd.cam.x + fd.hills_base[0].w) * par;
         Y[k] = q.y + (fd.cam.y - fd.view.w) * par * 0.55;
         float hy = fd.hills_base[k].x - fd.hills_base[k].y * (
             0.6 * sin(X[k] * fd.hills_f[k].x + fd.hills_f[k].y) +
@@ -169,7 +180,7 @@ float4 fs_sky(ScreenOut i) : SV_Target0 {
 
     float3 col;
     if (top < 0) {
-        float2 sp = s + fd.cam.xy * 0.02;
+        float2 sp = s + float2(fd.cam.x + fd.hills_base[0].w, fd.cam.y) * 0.02;
         float4 pa = sample_paper_a(fd, sp, fd.grid_dim.w);
         float4 pb = sample_paper_b(fd, sp, fd.grid_dim.w);
         float t = (s.y + view_half.y) / (2.0 * view_half.y);
@@ -182,7 +193,7 @@ float4 fs_sky(ScreenOut i) : SV_Target0 {
         float night = 1.0 - smoothstep(0.14, 0.48, dawn);
         if (aurora > 0.01) {
             float aur = (1.0 - smoothstep(0.28, 0.64, dawn)) * aurora;
-            float ax = (s.x + fd.cam.x * 0.02) * 0.0032 + time * 0.03;
+            float ax = (s.x + (fd.cam.x + fd.hills_base[0].w) * 0.02) * 0.0032 + time * 0.03;
             for (int a = 0; a < 3; a++) {
                 float fa = float(a);
                 float yc = -view_half.y * (0.56 - 0.16 * fa) + sin(ax * (1.3 + fa * 0.7) + fa * 2.1) * 34.0;
@@ -195,7 +206,7 @@ float4 fs_sky(ScreenOut i) : SV_Target0 {
 
         // Quiet Starfield + Painterly Moon
         if (night > 0.001) {
-            float2 gp = (s + fd.cam.xy * 0.012) / 96.0;
+            float2 gp = (s + float2(fd.cam.x + fd.hills_base[0].w, fd.cam.y) * 0.012) / 96.0;
             float2 id = floor(gp);
             float2 f  = frac(gp) - 0.5;
             float h   = frac(sin(dot(id, float2(127.1, 311.7))) * 43758.5453);
@@ -294,7 +305,7 @@ float4 fs_back(ScreenOut i) : SV_Target0 {
     float wob = (pb.b - 0.5) * 3.2 + (pa.a - 0.5) * 1.4;
     float e = max(fd.grid_dim.z, 0.6);
     float alpha = smoothstep(e, -e, dB + wob);
-    float bx = p.x / fd.world_dim.x;
+    float bx = saturate((p.x - fd.world_dim.x) / fd.world_dim.y);
 
     float rimT = 16.0 + (pb.b - 0.5) * 9.0;
     float sr = smoothstep(-e, e, dW - rimT);
@@ -336,7 +347,7 @@ float4 fs_terrain(ScreenOut i) : SV_Target0 {
     float2 n = g / max(length(g), 1e-4);
     float up = -n.y;
     float depth = -d;
-    float bx = p.x / fd.world_dim.x;
+    float bx = saturate((p.x - fd.world_dim.x) / fd.world_dim.y);
 
     float lipMask = smoothstep(0.18, 0.60, up);
     float scal = pow(abs(sin(p.x * fd.style.z + pb.b * 1.5)), 0.65);
@@ -494,9 +505,9 @@ float4 fs_sprite(SpriteOut i) : SV_Target0 {
     float4 t = g_textures[NonUniformResourceIndex(tid)].Sample(
         g_samplers[NonUniformResourceIndex(fd.linear_samp)], i.uv);
     float a = t.a * i.color.a;
-    if (a < 0.002) discard;
+    if (a < 0.004) discard;
 
-    float3 c = (t.rgb / max(t.a, 1e-4)) * i.color.rgb;
+    float3 c = min(t.rgb / max(t.a, 0.015), float3(1.5, 1.5, 1.5)) * i.color.rgb;
     if (push.u0 == 0u && i.fx.x < 1.5) {
         float4 pa = sample_paper_a(fd, i.local + i.fx.z * 213.0, fd.grid_dim.z);
         float4 pb = sample_paper_b(fd, i.local + i.fx.z * 213.0, fd.grid_dim.z);
@@ -506,6 +517,16 @@ float4 fs_sprite(SpriteOut i) : SV_Target0 {
         } else {
             c = lerp(dusk_map(fd, c), c * fd.tint_night.rgb, saturate(i.fx.x));
         }
+    }
+    if (fd.pad1 == 1u && push.u0 == 0u) {
+        float2 du = ddx(i.uv * 2048.0);
+        float2 dv = ddy(i.uv * 2048.0);
+        float rho = max(dot(du, du), dot(dv, dv));
+        float lod = max(0.0, 0.5 * log2(max(rho, 1e-6)));
+        float3 mip_c = lod < 1.0 ? lerp(float3(0.1, 0.9, 0.3), float3(0.1, 0.8, 0.95), lod)
+                     : (lod < 2.0 ? lerp(float3(0.1, 0.8, 0.95), float3(1.0, 0.82, 0.15), lod - 1.0)
+                                  : lerp(float3(1.0, 0.82, 0.15), float3(1.0, 0.2, 0.45), saturate(lod - 2.0)));
+        c = lerp(c, mip_c, 0.72);
     }
     c += i.fx.y;
     return float4(c * a, a);
@@ -640,7 +661,15 @@ float4 fs_bloom_up(ScreenOut i) : SV_Target0 {
 float4 fs_composite(ScreenOut i) : SV_Target0 {
     FrameData *fd = push.fd;
     SamplerState ls = g_samplers[NonUniformResourceIndex(fd.linear_samp)];
+    float2 px = float2(1.0 / max(fd.view.x, 1.0), 1.0 / max(fd.view.y, 1.0));
     float3 col   = g_textures[NonUniformResourceIndex(push.u0)].SampleLevel(ls, i.uv, 0.0).rgb;
+    float3 n_top = g_textures[NonUniformResourceIndex(push.u0)].SampleLevel(ls, i.uv + float2(0.0, -px.y), 0.0).rgb;
+    float3 n_bot = g_textures[NonUniformResourceIndex(push.u0)].SampleLevel(ls, i.uv + float2(0.0,  px.y), 0.0).rgb;
+    float3 n_lft = g_textures[NonUniformResourceIndex(push.u0)].SampleLevel(ls, i.uv + float2(-px.x, 0.0), 0.0).rgb;
+    float3 n_rgt = g_textures[NonUniformResourceIndex(push.u0)].SampleLevel(ls, i.uv + float2( px.x, 0.0), 0.0).rgb;
+    float3 blur4 = (n_top + n_bot + n_lft + n_rgt) * 0.25;
+    col = max(float3(0.0, 0.0, 0.0), col + (col - blur4) * 0.16);
+
     float3 bloom = g_textures[NonUniformResourceIndex(push.u1)].SampleLevel(ls, i.uv, 0.0).rgb;
     float  grain = g_textures[NonUniformResourceIndex(fd.paper_id)].SampleLevel(
         g_samplers[NonUniformResourceIndex(fd.mirror_samp)], i.uv * 4.5, 0.0).r;

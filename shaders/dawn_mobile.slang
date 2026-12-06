@@ -1,7 +1,7 @@
 // dawn_mobile.slang — Dawnlings mobile shaders (mugfx/mobile vk_mobile ABI)
-#include "../../mugfx/desktop/external/mu_lib/mu/shaders/common.slang"
-#include "../../mugfx/desktop/external/mu_lib/mu/shaders/post.slang"
-#include "../../mugfx/desktop/external/mu_lib/mu/shaders/format.slang"
+#include "../../mugfx/mu_lib/mu/shaders/common.slang"
+#include "../../mugfx/mu_lib/mu/shaders/post.slang"
+#include "../../mugfx/mu_lib/mu/shaders/format.slang"
 
 [[vk::binding(0, 0)]] Texture2D         g_textures[];
 [[vk::binding(0, 1)]] SamplerState      g_samplers[];
@@ -30,7 +30,10 @@ struct FrameData {
     float4 waters[8];
 
     uint   water_count;
-    uint   sdf_id;
+    uint   sdf_id0;
+    uint   sdf_id1;
+    uint   sdf_id2;
+    uint   sdf_id3;
     uint   wake_id;
     uint   pal_id;
     uint   paper_id;
@@ -41,6 +44,7 @@ struct FrameData {
     uint   mirror_samp;
     uint   font_id;
     uint   pad1;
+    uint   pad2;
 };
 [[vk::binding(0, 4)]] ConstantBuffer<FrameData> g_fd;
 
@@ -96,6 +100,13 @@ float4 sample_marks(float2 p, float sz) {
     return g_textures[g_fd.marks_id].SampleLevel(g_samplers[g_fd.mirror_samp], p / sz, 0.0);
 }
 
+float3 wake_mix_lite(float3 col, float2 wp) {
+    float2 wuv = float2((wp.x - g_fd.world_dim.x) / g_fd.world_dim.y, wp.y / 2688.0);
+    float wk = g_textures[g_fd.wake_id].SampleLevel(g_samplers[g_fd.linear_samp], wuv, 0.0).r;
+    float wv = smoothstep(0.45, 0.55, wk);
+    return lerp(dusk_map(col), col * g_fd.tint_night.rgb, wv);
+}
+
 float paper_shade(float4 pa, float4 pb) {
     return 1.0 + (pa.r - 0.5) * 0.14 + (pa.g - 0.5) * 0.18 + (pb.b - 0.5) * 0.08;
 }
@@ -109,8 +120,9 @@ float3 dusk_map(float3 c) {
 }
 
 float3 wake_mix(float3 col, float2 wp, float4 pa, float4 pb) {
+    float2 wuv = float2((wp.x - g_fd.world_dim.x) / g_fd.world_dim.y, wp.y / 2688.0);
     float wk = g_textures[g_fd.wake_id].SampleLevel(
-        g_samplers[g_fd.linear_samp], wp / g_fd.world_dim.xy, 0.0).r;
+        g_samplers[g_fd.linear_samp], wuv, 0.0).r;
     float wn = wk + (pa.a - 0.5) * 0.08 + (pb.b - 0.5) * 0.06;
     float wv = smoothstep(0.45, 0.55, wn);
     col = lerp(dusk_map(col), col * g_fd.tint_night.rgb, wv);
@@ -125,8 +137,15 @@ float2 screen_to_world(float2 uv) {
 }
 
 float2 sdf_sample(float2 wp) {
-    float2 uv = (wp / g_fd.world_dim.z + 0.5) / g_fd.grid_dim.xy;
-    return g_textures[g_fd.sdf_id].SampleLevel(g_samplers[g_fd.linear_samp], uv, 0.0).rg;
+    float lx = wp.x - g_fd.world_dim.x;
+    int ci = clamp(int(floor(lx / 1024.0)), 0, 3);
+    float chunk_x = lx - float(ci) * 1024.0 + 32.0;
+    float2 uv = (float2(chunk_x, wp.y) / g_fd.world_dim.z + 0.5) / g_fd.grid_dim.xy;
+    SamplerState ls = g_samplers[g_fd.linear_samp];
+    if (ci == 0) return g_textures[g_fd.sdf_id0].SampleLevel(ls, uv, 0.0).rg;
+    if (ci == 1) return g_textures[g_fd.sdf_id1].SampleLevel(ls, uv, 0.0).rg;
+    if (ci == 2) return g_textures[g_fd.sdf_id2].SampleLevel(ls, uv, 0.0).rg;
+    return g_textures[g_fd.sdf_id3].SampleLevel(ls, uv, 0.0).rg;
 }
 
 // ---- 1. SKY & PARALLAX WATERCOLOR HILLS ----
@@ -135,6 +154,7 @@ float2 sdf_sample(float2 wp) {
 float4 fs_sky(ScreenOut i) : SV_Target0 {
     float2 view_half = g_fd.view.xy * 0.5 / g_fd.view.z;
     float2 s = (i.uv - 0.5) * g_fd.view.xy / g_fd.view.z;
+    if (sdf_sample(screen_to_world(i.uv)).r < -12.0) return float4(0.0, 0.0, 0.0, 1.0);
     float time = g_fd.state.x;
     float dawn = g_fd.state.y;
     float aurora = g_fd.state.z;
@@ -148,7 +168,7 @@ float4 fs_sky(ScreenOut i) : SV_Target0 {
         float par = g_fd.hills_base[k].z;
         float zf = 1.0 + (zoom - 1.0) * min(1.0, par * 1.6);
         float2 q = s / zf;
-        X[k] = q.x + g_fd.cam.x * par;
+        X[k] = q.x + (g_fd.cam.x + g_fd.hills_base[0].w) * par;
         Y[k] = q.y + (g_fd.cam.y - g_fd.view.w) * par * 0.55;
         float hy = g_fd.hills_base[k].x - g_fd.hills_base[k].y * (
             0.6 * sin(X[k] * g_fd.hills_f[k].x + g_fd.hills_f[k].y) +
@@ -160,7 +180,7 @@ float4 fs_sky(ScreenOut i) : SV_Target0 {
 
     float3 col;
     if (top < 0) {
-        float2 sp = s + g_fd.cam.xy * 0.02;
+        float2 sp = s + float2(g_fd.cam.x + g_fd.hills_base[0].w, g_fd.cam.y) * 0.02;
         float4 pa = sample_paper_a(sp);
         float4 pb = sample_paper_b(sp);
         float t = (s.y + view_half.y) / (2.0 * view_half.y);
@@ -172,7 +192,7 @@ float4 fs_sky(ScreenOut i) : SV_Target0 {
         float night = 1.0 - smoothstep(0.14, 0.48, dawn);
         if (aurora > 0.01) {
             float aur = (1.0 - smoothstep(0.28, 0.64, dawn)) * aurora;
-            float ax = (s.x + g_fd.cam.x * 0.02) * 0.0032 + time * 0.03;
+            float ax = (s.x + (g_fd.cam.x + g_fd.hills_base[0].w) * 0.02) * 0.0032 + time * 0.03;
             for (int a = 0; a < 3; a++) {
                 float fa = float(a);
                 float yc = -view_half.y * (0.56 - 0.16 * fa) + sin(ax * (1.3 + fa * 0.7) + fa * 2.1) * 34.0;
@@ -184,12 +204,13 @@ float4 fs_sky(ScreenOut i) : SV_Target0 {
         }
 
         if (night > 0.001) {
-            float2 gp = (s + g_fd.cam.xy * 0.012) / 96.0;
+            float2 gp = (s + float2(g_fd.cam.x + g_fd.hills_base[0].w, g_fd.cam.y) * 0.012) / 96.0;
             float2 id = floor(gp);
             float2 f  = frac(gp) - 0.5;
-            float h   = frac(sin(dot(id, float2(127.1, 311.7))) * 43758.5453);
-            float2 off = float2(frac(sin(dot(id + float2(3.1, 7.7), float2(127.1, 311.7))) * 43758.5453),
-                                frac(sin(dot(id + float2(9.2, 2.4), float2(127.1, 311.7))) * 43758.5453)) - 0.5;
+            float3 p3 = frac(float3(id.xyx) * 0.1031);
+            p3 += dot(p3, p3.yzx + 33.33);
+            float h   = frac((p3.x + p3.y) * p3.z);
+            float2 off = frac(float2(p3.y * 1.7 + 0.13, p3.z * 2.3 + 0.29)) - 0.5;
             float2 q = (f - off * 0.7) * 96.0;
             float sz = 1.1 + 2.1 * h * h;
             float tw = 0.65 + 0.35 * sin(time * (0.9 + h * 1.5) + h * 37.0);
@@ -229,16 +250,16 @@ float4 fs_sky(ScreenOut i) : SV_Target0 {
     } else {
         float2 lp = float2(X[top], Y[top]) + float(top) * 517.0;
         float4 la = sample_paper_a(lp);
-        float4 lb = sample_paper_b(lp);
-        float edge = Ed[top] + (lb.b - 0.5) * 4.5 + (la.a - 0.5) * 1.8;
+        float edge = Ed[top] + (la.g - 0.5) * 4.2 + (la.a - 0.5) * 1.8;
         float3 c = g_fd.hills_col[top].rgb;
         float crest = 1.0 - smoothstep(0.0, 72.0, edge + (la.a - 0.5) * 40.0);
         c = lerp(c, c * 1.10 + 0.05, crest * 0.68);
         c = lerp(c, c * 0.90, smoothstep(70.0, 280.0, edge) * 0.55);
-        col = c * paper_shade(la, lb);
+        col = c * paper_shade(la, la);
     }
 
     for (int k = top + 1; k < 4; k++) {
+        if (Ed[k] < -12.0) continue;
         float hy_sh = g_fd.hills_base[k].x - g_fd.hills_base[k].y * (
             0.6 * sin((X[k] - 5.0) * g_fd.hills_f[k].x + g_fd.hills_f[k].y) +
             0.4 * sin((X[k] - 5.0) * g_fd.hills_f[k].z + g_fd.hills_f[k].w)
@@ -247,15 +268,14 @@ float4 fs_sky(ScreenOut i) : SV_Target0 {
         if (Ed[k] < -9.0) { col *= 1.0 - shd; continue; }
         float2 lp = float2(X[k], Y[k]) + float(k) * 517.0;
         float4 la = sample_paper_a(lp);
-        float4 lb = sample_paper_b(lp);
-        float edge = Ed[k] + (lb.b - 0.5) * 4.5 + (la.a - 0.5) * 1.8;
+        float edge = Ed[k] + (la.g - 0.5) * 4.2 + (la.a - 0.5) * 1.8;
         float inside = smoothstep(-0.9, 0.9, edge);
         col *= 1.0 - shd * (1.0 - inside);
         float3 c = g_fd.hills_col[k].rgb;
         float crest = 1.0 - smoothstep(0.0, 72.0, edge + (la.a - 0.5) * 40.0);
         c = lerp(c, c * 1.10 + 0.05, crest * 0.68);
         c = lerp(c, c * 0.90, smoothstep(70.0, 280.0, edge) * 0.55);
-        col = lerp(col, c * paper_shade(la, lb), inside);
+        col = lerp(col, c * paper_shade(la, la), inside);
     }
 
     return float4(col, 1.0);
@@ -268,7 +288,7 @@ float4 fs_back(ScreenOut i) : SV_Target0 {
     float2 p = screen_to_world(i.uv);
     float2 sd = sdf_sample(p);
     float dW = sd.r, dB = sd.g;
-    if (dW < -7.0) return float4(0.0);
+    if (dW < -7.0 || (dW > 22.0 && dB > 7.0)) discard;
 
     float shW = smoothstep(7.0, -6.0, sdf_sample(p - float2(7.0, 11.0)).r);
     if (dB > 7.0) {
@@ -281,7 +301,7 @@ float4 fs_back(ScreenOut i) : SV_Target0 {
     float wob = (pb.b - 0.5) * 3.2 + (pa.a - 0.5) * 1.4;
     float e = max(g_fd.grid_dim.z, 0.6);
     float alpha = smoothstep(e, -e, dB + wob);
-    float bx = p.x / g_fd.world_dim.x;
+    float bx = saturate((p.x - g_fd.world_dim.x) / g_fd.world_dim.y);
 
     float rimT = 16.0 + (pb.b - 0.5) * 9.0;
     float sr = smoothstep(-e, e, dW - rimT);
@@ -306,7 +326,7 @@ float4 fs_back(ScreenOut i) : SV_Target0 {
 float4 fs_terrain(ScreenOut i) : SV_Target0 {
     float2 p = screen_to_world(i.uv);
     float d0 = sdf_sample(p).r;
-    if (d0 > 10.0) return float4(0.0);
+    if (d0 > 10.0) discard;
 
     float4 pa = sample_paper_a(p);
     float4 pb = sample_paper_b(p);
@@ -314,17 +334,32 @@ float4 fs_terrain(ScreenOut i) : SV_Target0 {
     float d = d0 + wob - 1.8;
     float aa = max(g_fd.grid_dim.z * 0.95, 0.7);
     float alpha = smoothstep(aa, -aa, d);
-    if (alpha <= 0.002) return float4(0.0);
+    if (alpha <= 0.002) discard;
+
+    float bx = saturate((p.x - g_fd.world_dim.x) / g_fd.world_dim.y);
+    SamplerState ls = g_samplers[g_fd.linear_samp];
+    Texture2D pal = g_textures[g_fd.pal_id];
+
+    /* Fast path for deep solid rock (d < -125): skip SDF gradients, shadow tap, & upper strata */
+    if (d0 < -125.0) {
+        float3 pal4 = pal.SampleLevel(ls, float2(bx, 4.5 / 12.0), 0.0).rgb;
+        float3 pal7 = pal.SampleLevel(ls, float2(bx, 7.5 / 12.0), 0.0).rgb;
+        float4 mk = sample_marks(p, 320.0);
+        float vein = smoothstep(0.40, 0.72, mk.b) * (0.5 + 0.5 * sin(-d * 0.032 + p.x * 0.004 + pa.a * 3.0));
+        float3 col = lerp(pal4, pal7, mk.r * 0.14 + vein * 0.28);
+        col *= paper_shade(pa, pb);
+        col = wake_mix(col, p, pa, pb);
+        return float4(col * alpha, alpha);
+    }
 
     float2 ex = float2(3.0, 0.0);
     float2 g = float2(
-        sdf_sample(p + ex.xy).r - sdf_sample(p - ex.xy).r,
-        sdf_sample(p + ex.yx).r - sdf_sample(p - ex.yx).r
+        sdf_sample(p + ex.xy).r - d0,
+        sdf_sample(p + ex.yx).r - d0
     );
     float2 n = g / max(length(g), 1e-4);
     float up = -n.y;
     float depth = -d;
-    float bx = p.x / g_fd.world_dim.x;
 
     float lipMask = smoothstep(0.18, 0.60, up);
     float scal = pow(abs(sin(p.x * g_fd.style.z + pb.b * 1.5)), 0.65);
@@ -340,8 +375,6 @@ float4 fs_terrain(ScreenOut i) : SV_Target0 {
     float s2   = smoothstep(-e, e, depth - b2);
     float s3   = smoothstep(-e, e, depth - b3);
 
-    SamplerState ls = g_samplers[g_fd.linear_samp];
-    Texture2D pal = g_textures[g_fd.pal_id];
     float3 pal0 = pal.SampleLevel(ls, float2(bx, 0.5 / 12.0), 0.0).rgb;
     float3 pal1 = pal.SampleLevel(ls, float2(bx, 1.5 / 12.0), 0.0).rgb;
     float3 pal2 = pal.SampleLevel(ls, float2(bx, 2.5 / 12.0), 0.0).rgb;
@@ -398,8 +431,8 @@ float4 fs_water(ScreenOut i) : SV_Target0 {
         float surf = w.z + 3.0 * sin(p.x * 0.021 + time * 1.3) + 1.8 * sin(p.x * 0.047 - time * 0.9);
         depth = max(depth, p.y - surf);
     }
-    if (depth < -2.0) return float4(0.0);
-    if (sdf_sample(p).r < -6.0) return float4(0.0);
+    if (depth < -2.0) discard;
+    if (sdf_sample(p).r < -6.0) discard;
 
     float4 pa = sample_paper_a(p + 300.0);
     float4 pb = sample_paper_b(p + 500.0);
@@ -474,18 +507,25 @@ float4 fs_sprite(SpriteOut i) : SV_Target0 {
     uint tid = select(push.u1 == 1u, g_fd.font_id, g_fd.atlas_id);
     float4 t = g_textures[tid].Sample(g_samplers[g_fd.linear_samp], i.uv);
     float a = t.a * i.color.a;
-    if (a < 0.002) discard;
+    if (a < 0.004) discard;
 
-    float3 c = (t.rgb / max(t.a, 1e-4)) * i.color.rgb;
+    float3 c = min(t.rgb / max(t.a, 0.015), float3(1.5, 1.5, 1.5)) * i.color.rgb;
     if (push.u0 == 0u && i.fx.x < 1.5) {
-        float4 pa = sample_paper_a(i.local + i.fx.z * 213.0);
-        float4 pb = sample_paper_b(i.local + i.fx.z * 213.0);
-        c *= paper_shade(pa, pb);
         if (i.fx.x < 0.0) {
-            c = wake_mix(c, i.world, pa, pb);
+            c = wake_mix_lite(c, i.world);
         } else {
             c = lerp(dusk_map(c), c * g_fd.tint_night.rgb, saturate(i.fx.x));
         }
+    }
+    if (g_fd.pad1 == 1u && push.u0 == 0u) {
+        float2 du = ddx(i.uv * 2048.0);
+        float2 dv = ddy(i.uv * 2048.0);
+        float rho = max(dot(du, du), dot(dv, dv));
+        float lod = max(0.0, 0.5 * log2(max(rho, 1e-6)));
+        float3 mip_c = lod < 1.0 ? lerp(float3(0.1, 0.9, 0.3), float3(0.1, 0.8, 0.95), lod)
+                     : (lod < 2.0 ? lerp(float3(0.1, 0.8, 0.95), float3(1.0, 0.82, 0.15), lod - 1.0)
+                                  : lerp(float3(1.0, 0.82, 0.15), float3(1.0, 0.2, 0.45), saturate(lod - 2.0)));
+        c = lerp(c, mip_c, 0.72);
     }
     c += i.fx.y;
     return float4(c * a, a);
@@ -555,62 +595,41 @@ float3 sample_tex(uint tid, uint sid, float2 uv, float2 off, float2 tx) {
     return g_textures[tid].SampleLevel(g_samplers[sid], uv + off * tx, 0.0).rgb;
 }
 
-float3 downsample13(uint tid, uint sid, float2 uv, float2 tx, bool prefilter, float thresh, float knee) {
-    float3 t0  = sample_tex(tid, sid, uv, float2(-2, -2), tx);
-    float3 t1  = sample_tex(tid, sid, uv, float2( 0, -2), tx);
-    float3 t2  = sample_tex(tid, sid, uv, float2( 2, -2), tx);
-    float3 t3  = sample_tex(tid, sid, uv, float2(-2,  0), tx);
-    float3 t4  = sample_tex(tid, sid, uv, float2( 0,  0), tx);
-    float3 t5  = sample_tex(tid, sid, uv, float2( 2,  0), tx);
-    float3 t6  = sample_tex(tid, sid, uv, float2(-2,  2), tx);
-    float3 t7  = sample_tex(tid, sid, uv, float2( 0,  2), tx);
-    float3 t8  = sample_tex(tid, sid, uv, float2( 2,  2), tx);
-    float3 t9  = sample_tex(tid, sid, uv, float2(-1, -1), tx);
-    float3 t10 = sample_tex(tid, sid, uv, float2( 1, -1), tx);
-    float3 t11 = sample_tex(tid, sid, uv, float2(-1,  1), tx);
-    float3 t12 = sample_tex(tid, sid, uv, float2( 1,  1), tx);
+float3 downsample5(uint tid, uint sid, float2 uv, float2 tx, bool prefilter, float thresh, float knee) {
+    float3 c  = sample_tex(tid, sid, uv, float2( 0.0,  0.0), tx);
+    float3 d0 = sample_tex(tid, sid, uv, float2(-1.0, -1.0), tx);
+    float3 d1 = sample_tex(tid, sid, uv, float2( 1.0, -1.0), tx);
+    float3 d2 = sample_tex(tid, sid, uv, float2(-1.0,  1.0), tx);
+    float3 d3 = sample_tex(tid, sid, uv, float2( 1.0,  1.0), tx);
     if (prefilter) {
-        t0  = mu_karis_weight(mu_bloom_threshold(t0,  thresh, knee));
-        t1  = mu_karis_weight(mu_bloom_threshold(t1,  thresh, knee));
-        t2  = mu_karis_weight(mu_bloom_threshold(t2,  thresh, knee));
-        t3  = mu_karis_weight(mu_bloom_threshold(t3,  thresh, knee));
-        t4  = mu_karis_weight(mu_bloom_threshold(t4,  thresh, knee));
-        t5  = mu_karis_weight(mu_bloom_threshold(t5,  thresh, knee));
-        t6  = mu_karis_weight(mu_bloom_threshold(t6,  thresh, knee));
-        t7  = mu_karis_weight(mu_bloom_threshold(t7,  thresh, knee));
-        t8  = mu_karis_weight(mu_bloom_threshold(t8,  thresh, knee));
-        t9  = mu_karis_weight(mu_bloom_threshold(t9,  thresh, knee));
-        t10 = mu_karis_weight(mu_bloom_threshold(t10, thresh, knee));
-        t11 = mu_karis_weight(mu_bloom_threshold(t11, thresh, knee));
-        t12 = mu_karis_weight(mu_bloom_threshold(t12, thresh, knee));
+        c  = mu_karis_weight(mu_bloom_threshold(c,  thresh, knee));
+        d0 = mu_karis_weight(mu_bloom_threshold(d0, thresh, knee));
+        d1 = mu_karis_weight(mu_bloom_threshold(d1, thresh, knee));
+        d2 = mu_karis_weight(mu_bloom_threshold(d2, thresh, knee));
+        d3 = mu_karis_weight(mu_bloom_threshold(d3, thresh, knee));
     }
-    return mu_bloom_downsample13(t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12);
+    return c * 0.36 + (d0 + d1 + d2 + d3) * 0.16;
 }
 
 [shader("fragment")]
 float4 fs_bloom_prefilter(ScreenOut i) : SV_Target0 {
-    return float4(downsample13(push.u0, push.u1, i.uv, push.extra.xy, true, push.extra.z, push.extra.w), 1.0);
+    return float4(downsample5(push.u0, push.u1, i.uv, push.extra.xy, true, push.extra.z, push.extra.w), 1.0);
 }
 
 [shader("fragment")]
 float4 fs_bloom_down(ScreenOut i) : SV_Target0 {
-    return float4(downsample13(push.u0, push.u1, i.uv, push.extra.xy, false, 0.0, 0.0), 1.0);
+    return float4(downsample5(push.u0, push.u1, i.uv, push.extra.xy, false, 0.0, 0.0), 1.0);
 }
 
 [shader("fragment")]
 float4 fs_bloom_up(ScreenOut i) : SV_Target0 {
     float2 tx = push.extra.xy;
     uint tid = push.u0, sid = push.u1;
-    return float4(mu_bloom_upsample9(
-        sample_tex(tid, sid, i.uv, float2(-1, -1), tx),
-        sample_tex(tid, sid, i.uv, float2( 0, -1), tx),
-        sample_tex(tid, sid, i.uv, float2( 1, -1), tx),
-        sample_tex(tid, sid, i.uv, float2(-1,  0), tx),
-        sample_tex(tid, sid, i.uv, float2( 0,  0), tx),
-        sample_tex(tid, sid, i.uv, float2( 1,  0), tx),
-        sample_tex(tid, sid, i.uv, float2(-1,  1), tx),
-        sample_tex(tid, sid, i.uv, float2( 0,  1), tx),
-        sample_tex(tid, sid, i.uv, float2( 1,  1), tx)), 1.0);
+    float3 s0 = sample_tex(tid, sid, i.uv, float2(-0.5, -0.5), tx);
+    float3 s1 = sample_tex(tid, sid, i.uv, float2( 0.5, -0.5), tx);
+    float3 s2 = sample_tex(tid, sid, i.uv, float2(-0.5,  0.5), tx);
+    float3 s3 = sample_tex(tid, sid, i.uv, float2( 0.5,  0.5), tx);
+    return float4((s0 + s1 + s2 + s3) * 0.25, 1.0);
 }
 
 [shader("fragment")]
@@ -618,7 +637,6 @@ float4 fs_composite(ScreenOut i) : SV_Target0 {
     SamplerState ls = g_samplers[g_fd.linear_samp];
     float3 col   = g_textures[push.u0].SampleLevel(ls, i.uv, 0.0).rgb;
     float3 bloom = g_textures[push.u1].SampleLevel(ls, i.uv, 0.0).rgb;
-    float  grain = g_textures[g_fd.paper_id].SampleLevel(g_samplers[g_fd.mirror_samp], i.uv * 4.5, 0.0).r;
 
     col += bloom * push.extra.x;
     float3 x = col * 1.02;
@@ -628,7 +646,6 @@ float4 fs_composite(ScreenOut i) : SV_Target0 {
     float2 c = i.uv - 0.5;
     float vig = smoothstep(0.96, 0.34, length(c));
     col *= lerp(0.84, 1.0, vig);
-    col *= 1.0 + (grain - 0.5) * g_fd.tint_night.w;
 
     if (push.u2 == 0u) col = mu_linear_to_srgb(col);
     return float4(col, 1.0);

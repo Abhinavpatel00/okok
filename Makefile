@@ -2,7 +2,8 @@ CC      ?= cc
 CFLAGS  ?= -O2 -g
 WARN    := -std=c11 -Wall -Wextra -Werror -fno-strict-aliasing
 MUGFX   := ../mugfx/desktop
-INCLUDE := -Isrc -Iexternal -I$(MUGFX) -I$(MUGFX)/external/vulkan/include -I$(MUGFX)/external/mu_lib
+MU_LIB  := ../mugfx/mu_lib
+INCLUDE := -Isrc -Iexternal -I$(MUGFX) -I$(MUGFX)/external/vulkan/include -I$(MU_LIB)
 LIBS    := -lm -ldl -lpthread
 DEPEND  := -MMD -MP
 
@@ -23,7 +24,7 @@ PLATFORM_FLAGS :=
 endif
 GLFW_OBJ := $(GLFW_SRC:%=build/glfw/%.o)
 
-GAME_SRC := main assets world levels physics blobs entities
+GAME_SRC := dawnlings
 GAME_OBJ := $(GAME_SRC:%=build/%.o)
 OBJS     := $(GAME_OBJ) build/platform.o build/vk.o build/mu.o $(GLFW_OBJ)
 
@@ -39,9 +40,9 @@ build/platform.o: $(MUGFX)/platform.c Makefile build/window-system | build
 	$(CC) $(CFLAGS) $(WARN) -I$(MUGFX) -I$(MUGFX)/external/vulkan/include $(PLATFORM_FLAGS) $(DEPEND) -c $< -o $@
 
 build/vk.o: $(MUGFX)/vk.c Makefile | build
-	$(CC) $(CFLAGS) $(WARN) -I$(MUGFX) -I$(MUGFX)/external/vulkan/include -I$(MUGFX)/external/mu_lib $(DEPEND) -c $< -o $@
+	$(CC) $(CFLAGS) $(WARN) -I$(MUGFX) -I$(MUGFX)/external/vulkan/include -I$(MU_LIB) $(DEPEND) -c $< -o $@
 
-build/mu.o: $(MUGFX)/external/mu_lib/mu.c Makefile | build
+build/mu.o: $(MU_LIB)/mu.c Makefile | build
 	$(CC) $(CFLAGS) $(WARN) $(DEPEND) -c $< -o $@
 
 build/glfw/%.o: $(MUGFX)/external/glfw/src/%.c Makefile build/window-system | build/glfw
