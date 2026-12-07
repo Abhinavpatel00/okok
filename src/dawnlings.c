@@ -40,6 +40,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define TAG "dawnlings"
+#define MU_LOG_TAG TAG
+#include "mu/mu_log.h"
+
 /* ============================================================
  * 2. CONSTANTS, GPU SHADER ABI & CORE TYPES
  * ============================================================ */
@@ -1004,11 +1008,17 @@ void world_shift_window(World *w) {
 
     uint32_t wake_shift = (uint32_t)(WORLD_CHUNK_W / (float)w->wake_cell);
     uint32_t wake_keep  = w->wake_w - wake_shift;
+#ifndef DAWN_MOBILE
+    // Mobile disables the wake light entirely (stamp/upload are no-ops), so
+    // shifting its backing store is pure bandwidth on the frame thread.
     for (uint32_t j = 0; j < w->wake_h; j++) {
         uint8_t *rk = w->wake + (size_t)j * w->wake_w;
         memmove(rk, rk + wake_shift, wake_keep);
         memset(rk + wake_keep, 0, wake_shift);
     }
+#else
+    (void)wake_keep;
+#endif
     for (uint32_t i = 0; i < WORLD_CHUNKS + 1u; i++) {
         w->chunk_biomes[i] = w->chunk_biomes[i + 1u];
     }
@@ -5299,10 +5309,6 @@ int main(int argc, char **argv) {
 
 
 
-#define TAG "dawnlings"
-#define LOGI(...) ((void)__android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__))
-#define LOGE(...) ((void)__android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__))
-
 #ifdef DAWN_PROFILE
 #define PROFILE_BEGIN(g, name) profile_begin((g), (name))
 #define PROFILE_END(g) profile_end((g))
@@ -5336,6 +5342,14 @@ typedef struct ALIGNAS(16) SpriteVert {
 #define BL_OFF         (SP_OFF + SP_SIZE_ALN)
 #define FRAME_SLOT_SZ  (BL_OFF + BL_SIZE_ALN)
 
+// Render-scale policy for the mobile GPU (Mali-G52 class). The output buffer is
+// scaled once at startup; the offscreen scene resolution adapts at runtime.
+#define MOBILE_OUTPUT_SCALE   0.50f
+#define MOBILE_SCENE_INIT     0.70f
+#define MOBILE_SCENE_MIN      0.45f
+#define MOBILE_SCENE_MAX      0.90f
+#define MOBILE_DYN_WINDOW     45u
+
 typedef enum GameMode {
     MODE_TITLE = 0,
     MODE_PLAY,
@@ -5361,6 +5375,11 @@ typedef struct App {
     Sampler      samp_lin, samp_near, samp_rep;
     Image        color_rt, bloom_rt;
     uint32_t     rt_w, rt_h;
+    int32_t      win_w, win_h;      // natural window size (touch coordinate space)
+    float        out_scale;         // swapchain buffer scale relative to the window
+    float        scene_scale;       // offscreen scene scale relative to the output
+    uint32_t     dyn_count;         // frames since the last dynamic-resolution step
+    bool         dyn_dirty;         // scene target must be recreated before the next frame
     Buffer       frame_bufs[FRAMES_IN_FLIGHT];
     uint8_t     *frame_ptrs[FRAMES_IN_FLIGHT];
     Buffer       quad_idx_buf;
@@ -5597,6 +5616,18 @@ static void start_journey(App *app, float dawn_val) {
     app->prev_touch_hop = false;
 }
 
+static void mobile_scene_size(const App *a, uint32_t out_w, uint32_t out_h,
+                              uint32_t *rw, uint32_t *rh) {
+    uint32_t w = (uint32_t)((float)out_w * a->scene_scale + 0.5f);
+    uint32_t h = (uint32_t)((float)out_h * a->scene_scale + 0.5f);
+    w = (w + 7u) & ~7u;
+    h = (h + 7u) & ~7u;
+    if (w < 320u) w = out_w;
+    if (h < 240u) h = out_h;
+    *rw = w;
+    *rh = h;
+}
+
 static bool create_vk_surface(App *a) {
     VkAndroidSurfaceCreateInfoKHR ci = {
         .sType = VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR,
@@ -5615,6 +5646,21 @@ static bool build_app(App *app) {
     uint32_t w = (uint32_t)ANativeWindow_getWidth(app->android->window);
     uint32_t h = (uint32_t)ANativeWindow_getHeight(app->android->window);
     if (!w || !h) { w = 1340; h = 800; }
+    app->win_w = (int32_t)w;
+    app->win_h = (int32_t)h;
+
+    // Render the swapchain below native resolution; SurfaceFlinger upscales it
+    // for free. This is the single largest win because the composite pass runs
+    // at output resolution.
+    app->out_scale = MOBILE_OUTPUT_SCALE;
+    app->scene_scale = MOBILE_SCENE_INIT;
+    uint32_t out_w = (uint32_t)((float)w * app->out_scale + 0.5f);
+    uint32_t out_h = (uint32_t)((float)h * app->out_scale + 0.5f);
+    if (out_w < 640u || out_h < 360u) { out_w = w; out_h = h; app->out_scale = 1.0f; }
+    if (ANativeWindow_setBuffersGeometry(app->android->window, (int32_t)out_w, (int32_t)out_h, 0) != 0) {
+        LOGW("setBuffersGeometry failed, using native output");
+        out_w = w; out_h = h; app->out_scale = 1.0f;
+    }
 
     void *pc_buf = NULL;
     size_t pc_sz = 0;
@@ -5637,17 +5683,19 @@ static bool build_app(App *app) {
 
     app->g = gpu_create(&(GpuDesc){
         .name = TAG,
-        .width = w,
-        .height = h,
+        .width = out_w,
+        .height = out_h,
         .enable_validation = ENABLE_VK_VALIDATION,
         .vsync = true,
+        .prefer_srgb_swapchain = true,
         .enable_async_frames = true,
         .size_of_staging_pool = 16u << 20,
         .initial_pipeline_cache = { pc_buf, (uint32_t)pc_sz },
     });
     free(pc_buf);
     if (!app->g || !create_vk_surface(app) || !gpu_set_surface(app->g, app->surface)) {
-        LOGE("gpu init failed: %s", app->g ? gpu_error(app->g) : "oom");
+        if (!app->g) LOGE("gpu init failed: gpu_create returned null (see vk_mobile)");
+        else LOGE("gpu init failed: %s", gpu_error(app->g));
         return false;
     }
 
@@ -5671,10 +5719,7 @@ static bool build_app(App *app) {
         .addr_u = ADDR_REPEAT, .addr_v = ADDR_REPEAT, .addr_w = ADDR_REPEAT, .max_lod = 16.0f,
     });
 
-    app->rt_w = ((gi.width  / 2u) + 7u) & ~7u;
-    app->rt_h = ((gi.height / 2u) + 7u) & ~7u;
-    if (app->rt_w < 320u) app->rt_w = gi.width;
-    if (app->rt_h < 240u) app->rt_h = gi.height;
+    mobile_scene_size(app, gi.width, gi.height, &app->rt_w, &app->rt_h);
     app->color_rt = image_create(app->g, &(ImageDesc){
         .name = "color", .width = app->rt_w, .height = app->rt_h,
         .format = FMT_RGBA8_SRGB, .usage = IMG_ATTACH | IMG_SAMPLED,
@@ -5871,6 +5916,14 @@ static void handle_touch_down(App *app, int32_t id, float x, float y) {
     update_touch_actions(app);
 }
 
+static void input_to_output_space(const App *app, float *x, float *y) {
+    GpuInfo info = gpu_info(app->g);
+    if (app->win_w > 0 && app->win_h > 0 && info.width > 0 && info.height > 0) {
+        *x *= (float)info.width / (float)app->win_w;
+        *y *= (float)info.height / (float)app->win_h;
+    }
+}
+
 static int32_t on_input(struct android_app *android, AInputEvent *ev) {
     App *app = (App *)android->userData;
     if (!app || !app->built || AInputEvent_getType(ev) != AINPUT_EVENT_TYPE_MOTION) return 0;
@@ -5881,7 +5934,9 @@ static int32_t on_input(struct android_app *android, AInputEvent *ev) {
 
     if (kind == AMOTION_EVENT_ACTION_DOWN || kind == AMOTION_EVENT_ACTION_POINTER_DOWN) {
         int32_t pid = AMotionEvent_getPointerId(ev, idx);
-        handle_touch_down(app, pid, AMotionEvent_getX(ev, idx), AMotionEvent_getY(ev, idx));
+        float x = AMotionEvent_getX(ev, idx), y = AMotionEvent_getY(ev, idx);
+        input_to_output_space(app, &x, &y);
+        handle_touch_down(app, pid, x, y);
     } else if (kind == AMOTION_EVENT_ACTION_UP || kind == AMOTION_EVENT_ACTION_POINTER_UP || kind == AMOTION_EVENT_ACTION_CANCEL) {
         int32_t pid = AMotionEvent_getPointerId(ev, idx);
         for (int i = 0; i < 8; i++) {
@@ -5896,6 +5951,7 @@ static int32_t on_input(struct android_app *android, AInputEvent *ev) {
         for (size_t k = 0; k < pc; k++) {
             int32_t pid = AMotionEvent_getPointerId(ev, k);
             float px = AMotionEvent_getX(ev, k), py = AMotionEvent_getY(ev, k);
+            input_to_output_space(app, &px, &py);
             for (int i = 0; i < 8; i++) {
                 if (app->touches[i].active && app->touches[i].id == pid) {
                     app->touches[i].x = px;
@@ -5915,9 +5971,18 @@ static void on_cmd(struct android_app *android, int32_t cmd) {
             if (!android->window) break;
             if (!app->built) build_app(app);
             else if (!app->have_surface) {
+                if (app->win_w > 0 && app->win_h > 0 && app->out_scale < 0.999f) {
+                    uint32_t ow = (uint32_t)((float)app->win_w * app->out_scale + 0.5f);
+                    uint32_t oh = (uint32_t)((float)app->win_h * app->out_scale + 0.5f);
+                    if (ow >= 640u && oh >= 360u)
+                        ANativeWindow_setBuffersGeometry(android->window, (int32_t)ow, (int32_t)oh, 0);
+                }
                 uint32_t w = (uint32_t)ANativeWindow_getWidth(android->window);
                 uint32_t h = (uint32_t)ANativeWindow_getHeight(android->window);
-                if (create_vk_surface(app) && gpu_resume(app->g, app->surface, w, h)) app->have_surface = true;
+                if (create_vk_surface(app) && gpu_resume(app->g, app->surface, w, h)) {
+                    app->have_surface = true;
+                    app->dyn_dirty = true;
+                }
             }
             app->last_t = now_s();
             break;
@@ -5940,11 +6005,17 @@ static void on_cmd(struct android_app *android, int32_t cmd) {
 static void draw_frame(App *app) {
     if (!app->built || !app->have_surface || !app->android->window) return;
 
-    int32_t ww = ANativeWindow_getWidth(app->android->window);
-    int32_t wh = ANativeWindow_getHeight(app->android->window);
-    GpuInfo cur = gpu_info(app->g);
-    if (ww > 0 && wh > 0 && ((uint32_t)ww != cur.width || (uint32_t)wh != cur.height)) {
-        gpu_resize(app->g, (uint32_t)ww, (uint32_t)wh);
+    // With output scaling the window size and the buffer size intentionally
+    // differ, so ANativeWindow_getWidth cannot be compared to the swapchain
+    // extent. The activity is landscape-locked; resume/config changes re-apply
+    // the geometry in on_cmd.
+    if (app->out_scale >= 0.999f) {
+        int32_t ww = ANativeWindow_getWidth(app->android->window);
+        int32_t wh = ANativeWindow_getHeight(app->android->window);
+        GpuInfo cur = gpu_info(app->g);
+        if (ww > 0 && wh > 0 && ((uint32_t)ww != cur.width || (uint32_t)wh != cur.height)) {
+            gpu_resize(app->g, (uint32_t)ww, (uint32_t)wh);
+        }
     }
 
     double t_frame_start = now_s();
@@ -6083,16 +6154,15 @@ static void draw_frame(App *app) {
     double t_fbeg_end = now_s();
 
     GpuInfo info = gpu_info(app->g);
-    uint32_t want_rt_w = ((info.width  / 2u) + 7u) & ~7u;
-    uint32_t want_rt_h = ((info.height / 2u) + 7u) & ~7u;
-    if (want_rt_w < 320u) want_rt_w = info.width;
-    if (want_rt_h < 240u) want_rt_h = info.height;
-    if (want_rt_w != app->rt_w || want_rt_h != app->rt_h) {
+    uint32_t want_rt_w, want_rt_h;
+    mobile_scene_size(app, info.width, info.height, &want_rt_w, &want_rt_h);
+    if (want_rt_w != app->rt_w || want_rt_h != app->rt_h || app->dyn_dirty) {
         gpu_wait_idle(app->g);
         image_destroy(app->g, app->color_rt);
         image_destroy(app->g, app->bloom_rt);
         app->rt_w = want_rt_w;
         app->rt_h = want_rt_h;
+        app->dyn_dirty = false;
         app->color_rt = image_create(app->g, &(ImageDesc){
             .name = "color", .width = app->rt_w, .height = app->rt_h,
             .format = FMT_RGBA8_SRGB, .usage = IMG_ATTACH | IMG_SAMPLED,
@@ -6649,6 +6719,30 @@ static void draw_frame(App *app) {
 #endif
     frame_end(app->g);
     double t_fend_end = now_s();
+
+    // ---- adaptive scene resolution ----
+    // This GPU exposes no queue timestamps, so the frame-time distribution is
+    // the signal. Under FIFO vsync a steady 60 Hz sits at ~16.7 ms; missing
+    // presents shows up as p50/p95 well above that.
+    if (app->mode == MODE_PLAY && ++app->dyn_count >= MOBILE_DYN_WINDOW) {
+        app->dyn_count = 0;
+        float p50 = 0, p95 = 0, p99 = 0;
+        mu_stats_window_pcts(app->frame_ms, app->frame_ms_n, &p50, &p95, &p99);
+        if (p50 > 0.0f) {
+            float s = app->scene_scale;
+            // p50 above one vsync interval means persistent missed presents.
+            // Real misses quantize to ~33 ms, so only a high p95 signals them;
+            // 19-22 ms is ordinary scheduling jitter and chunk-stream hitches.
+            if (p50 > 18.0f)       s = fmaxf(MOBILE_SCENE_MIN, s - 0.10f);
+            else if (p95 > 26.0f)  s = fmaxf(MOBILE_SCENE_MIN, s - 0.05f);
+            else if (p50 < 17.2f && p95 < 24.0f && s < MOBILE_SCENE_MAX)
+                s = fminf(MOBILE_SCENE_MAX, s + 0.02f);
+            if (fabsf(s - app->scene_scale) > 0.001f) {
+                app->scene_scale = s;
+                app->dyn_dirty = true;
+            }
+        }
+    }
 #ifdef DAWN_PROFILE
     {
         static double acc_sim, acc_fbeg, acc_wake, acc_prep, acc_rec, acc_exec, acc_fend;
@@ -6665,12 +6759,16 @@ static void draw_frame(App *app) {
         if ((app->frame_idx % 30u) == 0u && acc_n > 0u) {
             float p50 = 0, p95 = 0, p99 = 0;
             mu_stats_window_pcts(app->frame_ms, app->frame_ms_n, &p50, &p95, &p99);
+            float mean = 0.0f;
+            for (uint32_t i = 0; i < app->frame_ms_n; ++i) mean += app->frame_ms[i];
+            if (app->frame_ms_n) mean /= (float)app->frame_ms_n;
             FrameStats fs = gpu_stats(app->g);
             double d = (double)acc_n;
             double cpu_work = (acc_sim + acc_wake + acc_prep + acc_rec + acc_exec) / d;
-            LOGI("PERF f=%u rt=%ux%u->%ux%u | P50=%.1fms (%.1ffps) P95=%.1f P99=%.1f | cpu_work=%.2fms",
+            LOGI("PERF f=%u rt=%ux%u->%ux%u | P50=%.1fms P95=%.1f P99=%.1f | mean=%.1fms (%.1ffps) | scene=%.2f out=%.2f | cpu_work=%.2fms",
                  app->frame_idx, app->rt_w, app->rt_h, info.width, info.height,
-                 p50, p50 > 0.01f ? 1000.0f / p50 : 0.0f, p95, p99, cpu_work);
+                 p50, p95, p99, mean, mean > 0.01f ? 1000.0f / mean : 0.0f,
+                 app->scene_scale, app->out_scale, cpu_work);
             LOGI("  CPU(avg %u): sim=%.2f fbeg=%.2f wake=%.2f prep=%.2f rec=%.2f exec=%.2f fend=%.2f ms",
                  acc_n, acc_sim/d, acc_fbeg/d, acc_wake/d, acc_prep/d, acc_rec/d, acc_exec/d, acc_fend/d);
             LOGI("  FG/GPU: draws=%u binds=%u bars=%u splits=%u/%u waits(f=%llu acq=%llu pres=%llu) | fg(waves=%u merged=%u ibar=%u bbar=%u hit=%d) | sp=%u bv=%u",

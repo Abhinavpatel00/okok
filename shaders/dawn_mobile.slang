@@ -341,19 +341,11 @@ float4 fs_back(ScreenOut i) : SV_Target0 {
 
     float rimT = 16.0 + (pb.b - 0.5) * 9.0;
     float sr = smoothstep(-e, e, dW - rimT);
-    float3 col;
-    if (sr <= 0.002) {
-        col = g_t5.SampleLevel(g_samp_lin, float2(bx, 8.5 / 12.0), 0.0).rgb;
-    } else if (sr >= 0.998) {
-        float3 b_deep = g_t5.SampleLevel(g_samp_lin, float2(bx, 9.5 / 12.0), 0.0).rgb;
+    // One gradient tap replaces the rim/deep pair; the deep strata only need the
+    // extra mark overlay.
+    float3 col = g_t5.SampleLevel(g_samp_lin, float2(bx, (8.5 + sr) / 12.0), 0.0).rgb;
+    if (sr > 0.002) {
         float3 b_mark = g_t5.SampleLevel(g_samp_lin, float2(bx, 10.5 / 12.0), 0.0).rgb;
-        float4 mk = sample_marks(p + 400.0, 380.0);
-        col = lerp(b_deep, b_mark, mk.b * 0.42);
-    } else {
-        float3 b_rim  = g_t5.SampleLevel(g_samp_lin, float2(bx, 8.5 / 12.0), 0.0).rgb;
-        float3 b_deep = g_t5.SampleLevel(g_samp_lin, float2(bx, 9.5 / 12.0), 0.0).rgb;
-        float3 b_mark = g_t5.SampleLevel(g_samp_lin, float2(bx, 10.5 / 12.0), 0.0).rgb;
-        col = lerp(b_rim, b_deep, sr);
         float4 mk = sample_marks(p + 400.0, 380.0);
         col = lerp(col, b_mark, mk.b * 0.42 * sr);
     }
@@ -422,16 +414,10 @@ float4 fs_terrain(ScreenOut i) : SV_Target0 {
     float s3   = smoothstep(-e, e, depth - b3);
 
     float3 col;
-    if (s3 >= 0.998) {
-        col = g_t5.SampleLevel(g_samp_lin, float2(bx, 4.5 / 12.0), 0.0).rgb;
-    } else {
-        float3 pal0 = (sLip < 0.998) ? g_t5.SampleLevel(g_samp_lin, float2(bx, 0.5 / 12.0), 0.0).rgb : float3(0.0, 0.0, 0.0);
-        float3 pal1 = (sLip > 0.002 && s1 < 0.998) ? g_t5.SampleLevel(g_samp_lin, float2(bx, 1.5 / 12.0), 0.0).rgb : float3(0.0, 0.0, 0.0);
-        float3 pal2 = (s1 > 0.002 && s2 < 0.998) ? g_t5.SampleLevel(g_samp_lin, float2(bx, 2.5 / 12.0), 0.0).rgb : float3(0.0, 0.0, 0.0);
-        float3 pal3 = (s2 > 0.002) ? g_t5.SampleLevel(g_samp_lin, float2(bx, 3.5 / 12.0), 0.0).rgb : float3(0.0, 0.0, 0.0);
-        float3 pal4 = (s3 > 0.002) ? g_t5.SampleLevel(g_samp_lin, float2(bx, 4.5 / 12.0), 0.0).rgb : float3(0.0, 0.0, 0.0);
-        col = lerp(lerp(lerp(lerp(pal0, pal1, sLip), pal2, s1), pal3, s2), pal4, s3);
-    }
+    // The strata transitions are monotonic in depth, so the nested palette
+    // lerps collapse to a single continuous gradient coordinate.
+    float band = clamp(sLip + s1 + s2 + s3, 0.0, 4.0);
+    col = g_t5.SampleLevel(g_samp_lin, float2(bx, (band + 0.5) / 12.0), 0.0).rgb;
     float hgt = 4.0 - sLip - s1 - s2 - s3;
 
     float d1_band = (sLip * (1.0 - s1)) * (1.0 - smoothstep(1.6, 3.0, abs(depth - lerp(lipT, b1, 0.56))));
