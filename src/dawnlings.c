@@ -5386,9 +5386,15 @@ typedef struct App {
     uint32_t     frame_idx;
     SpriteRec    sp_scratch[MAX_SPRITES];
 
-    Pipe         pipe_sky, pipe_back, pipe_terrain, pipe_water, pipe_sprite, pipe_blob;
+    Pipe         pipe_sky, pipe_back, pipe_terrain, pipe_water, pipe_sprite, pipe_sprite_comp, pipe_blob;
     Pipe         pipe_prefilter, pipe_down, pipe_up, pipe_comp;
     DrawState    st_opaque, st_premul, st_add;
+    BindGroup    bg_bloom_pre;
+    BindGroup    bg_comp[FRAMES_IN_FLIGHT];
+    BindGroup    bg_ui_atlas[FRAMES_IN_FLIGHT], bg_ui_font[FRAMES_IN_FLIGHT];
+    BindGroup    bg_scene_marks[FRAMES_IN_FLIGHT], bg_scene_atlas[FRAMES_IN_FLIGHT];
+    uint32_t     bg_chunks[4];
+    bool         bg_scene_ready;
 
     Assets       as;
     World        world;
@@ -5642,6 +5648,72 @@ static bool create_vk_surface(App *a) {
     return true;
 }
 
+static void rebuild_rt_bind_groups(App *app) {
+    if (HANDLE_VALID(app->bg_bloom_pre)) {
+        bind_group_destroy(app->g, app->bg_bloom_pre);
+        app->bg_bloom_pre = BIND_GROUP_NIL;
+    }
+    for (uint32_t i = 0; i < FRAMES_IN_FLIGHT; ++i) {
+        if (HANDLE_VALID(app->bg_comp[i])) {
+            bind_group_destroy(app->g, app->bg_comp[i]);
+            app->bg_comp[i] = BIND_GROUP_NIL;
+        }
+    }
+    app->bg_bloom_pre = bind_group_create(app->g, &(BindGroupDesc){
+        .name     = "bloom_pre",
+        .images   = { [0] = SUB(app->color_rt) },
+        .samplers = { [0] = app->samp_lin },
+    });
+    for (uint32_t i = 0; i < FRAMES_IN_FLIGHT; ++i) {
+        app->bg_comp[i] = bind_group_create(app->g, &(BindGroupDesc){
+            .name     = "comp",
+            .images   = { [0] = SUB(app->color_rt), [1] = SUB(app->bloom_rt) },
+            .samplers = { [0] = app->samp_lin, [1] = app->samp_rep },
+            .ubo      = RANGE_AT(app->frame_bufs[i], FD_OFF, FD_SIZE_ALN),
+        });
+    }
+}
+
+static void rebuild_scene_bind_groups(App *app, uint32_t s0, uint32_t s1, uint32_t s2, uint32_t s3) {
+    for (uint32_t i = 0; i < FRAMES_IN_FLIGHT; ++i) {
+        if (HANDLE_VALID(app->bg_scene_marks[i])) {
+            bind_group_destroy(app->g, app->bg_scene_marks[i]);
+            app->bg_scene_marks[i] = BIND_GROUP_NIL;
+        }
+        if (HANDLE_VALID(app->bg_scene_atlas[i])) {
+            bind_group_destroy(app->g, app->bg_scene_atlas[i]);
+            app->bg_scene_atlas[i] = BIND_GROUP_NIL;
+        }
+        app->bg_scene_marks[i] = bind_group_create(app->g, &(BindGroupDesc){
+            .name     = "scene_marks",
+            .images   = { [0] = SUB(app->as.paper_img),
+                          [1] = SUB(app->world.sdf_chunks[s0]),
+                          [2] = SUB(app->world.sdf_chunks[s1]),
+                          [3] = SUB(app->world.sdf_chunks[s2]),
+                          [4] = SUB(app->world.sdf_chunks[s3]),
+                          [5] = SUB(app->world.pal_tex),
+                          [7] = SUB(app->as.marks_img) },
+            .samplers = { [0] = app->samp_lin, [1] = app->samp_rep },
+            .ubo      = RANGE_AT(app->frame_bufs[i], FD_OFF, FD_SIZE_ALN),
+        });
+        app->bg_scene_atlas[i] = bind_group_create(app->g, &(BindGroupDesc){
+            .name     = "scene_atlas",
+            .images   = { [0] = SUB(app->as.paper_img),
+                          [1] = SUB(app->world.sdf_chunks[s0]),
+                          [2] = SUB(app->world.sdf_chunks[s1]),
+                          [3] = SUB(app->world.sdf_chunks[s2]),
+                          [4] = SUB(app->world.sdf_chunks[s3]),
+                          [5] = SUB(app->world.pal_tex),
+                          [7] = SUB(app->as.atlas_img) },
+            .samplers = { [0] = app->samp_lin, [1] = app->samp_rep },
+            .ubo      = RANGE_AT(app->frame_bufs[i], FD_OFF, FD_SIZE_ALN),
+        });
+    }
+    app->bg_chunks[0] = s0; app->bg_chunks[1] = s1;
+    app->bg_chunks[2] = s2; app->bg_chunks[3] = s3;
+    app->bg_scene_ready = true;
+}
+
 static bool build_app(App *app) {
     uint32_t w = (uint32_t)ANativeWindow_getWidth(app->android->window);
     uint32_t h = (uint32_t)ANativeWindow_getHeight(app->android->window);
@@ -5798,22 +5870,37 @@ static bool build_app(App *app) {
         .attrib_count = 4,
     };
 
-    app->pipe_sky       = pipe_create(app->g, &(PipeDesc){ .name = "sky",     .vertex = vs_scr, .fragment = fs_sky,  .state = app->st_opaque, .format = fmt_scene });
-    app->pipe_back      = pipe_create(app->g, &(PipeDesc){ .name = "back",    .vertex = vs_scr, .fragment = fs_back, .state = app->st_premul, .format = fmt_scene });
-    app->pipe_terrain   = pipe_create(app->g, &(PipeDesc){ .name = "terrain", .vertex = vs_scr, .fragment = fs_terr, .state = app->st_premul, .format = fmt_scene });
-    app->pipe_water     = pipe_create(app->g, &(PipeDesc){ .name = "water",   .vertex = vs_scr, .fragment = fs_wat,  .state = app->st_premul, .format = fmt_scene });
-    app->pipe_sprite    = pipe_create(app->g, &(PipeDesc){ .name = "sprite",  .vertex = vs_spr, .fragment = fs_spr,  .state = app->st_premul, .format = fmt_scene, .vertex_layout = vl_sprite });
-    pipe_warm(app->g, app->pipe_sprite, app->st_premul, fmt_comp);
-    app->pipe_blob      = pipe_create(app->g, &(PipeDesc){ .name = "blob",    .vertex = vs_blb, .fragment = fs_blb,  .state = app->st_premul, .format = fmt_scene, .vertex_layout = vl_blob });
-    app->pipe_prefilter = pipe_create(app->g, &(PipeDesc){ .name = "b_pre",   .vertex = vs_scr, .fragment = fs_pre,  .state = app->st_opaque, .format = fmt_bloom });
-    app->pipe_down      = pipe_create(app->g, &(PipeDesc){ .name = "b_down",  .vertex = vs_scr, .fragment = fs_down, .state = app->st_opaque, .format = fmt_bloom });
-    app->pipe_up        = pipe_create(app->g, &(PipeDesc){ .name = "b_up",    .vertex = vs_scr, .fragment = fs_up,   .state = app->st_add,    .format = fmt_bloom });
-    app->pipe_comp      = pipe_create(app->g, &(PipeDesc){ .name = "comp",    .vertex = vs_scr, .fragment = fs_comp, .state = app->st_opaque, .format = fmt_comp });
-    pipe_warm(app->g, app->pipe_sky, app->st_premul, fmt_scene);
-    pipe_warm(app->g, app->pipe_comp, app->st_premul, fmt_comp);
+    app->pipe_sky         = pipe_create(app->g, &(PipeDesc){ .name = "sky",         .vertex = vs_scr, .fragment = fs_sky,  .state = app->st_opaque, .format = fmt_scene });
+    app->pipe_back        = pipe_create(app->g, &(PipeDesc){ .name = "back",        .vertex = vs_scr, .fragment = fs_back, .state = app->st_premul, .format = fmt_scene });
+    app->pipe_terrain     = pipe_create(app->g, &(PipeDesc){ .name = "terrain",     .vertex = vs_scr, .fragment = fs_terr, .state = app->st_premul, .format = fmt_scene });
+    app->pipe_water       = pipe_create(app->g, &(PipeDesc){ .name = "water",       .vertex = vs_scr, .fragment = fs_wat,  .state = app->st_premul, .format = fmt_scene });
+    app->pipe_sprite      = pipe_create(app->g, &(PipeDesc){ .name = "sprite",      .vertex = vs_spr, .fragment = fs_spr,  .state = app->st_premul, .format = fmt_scene, .vertex_layout = vl_sprite });
+    app->pipe_sprite_comp = pipe_create(app->g, &(PipeDesc){ .name = "sprite_comp", .vertex = vs_spr, .fragment = fs_spr,  .state = app->st_premul, .format = fmt_comp,  .vertex_layout = vl_sprite });
+    app->pipe_blob        = pipe_create(app->g, &(PipeDesc){ .name = "blob",        .vertex = vs_blb, .fragment = fs_blb,  .state = app->st_premul, .format = fmt_scene, .vertex_layout = vl_blob });
+    app->pipe_prefilter   = pipe_create(app->g, &(PipeDesc){ .name = "b_pre",       .vertex = vs_scr, .fragment = fs_pre,  .state = app->st_opaque, .format = fmt_bloom });
+    app->pipe_down        = pipe_create(app->g, &(PipeDesc){ .name = "b_down",      .vertex = vs_scr, .fragment = fs_down, .state = app->st_opaque, .format = fmt_bloom });
+    app->pipe_up          = pipe_create(app->g, &(PipeDesc){ .name = "b_up",        .vertex = vs_scr, .fragment = fs_up,   .state = app->st_add,    .format = fmt_bloom });
+    app->pipe_comp        = pipe_create(app->g, &(PipeDesc){ .name = "comp",        .vertex = vs_scr, .fragment = fs_comp, .state = app->st_opaque, .format = fmt_comp });
 
     load_save(app);
     start_journey(app, 0.0f);
+
+    rebuild_rt_bind_groups(app);
+    for (uint32_t i = 0; i < FRAMES_IN_FLIGHT; ++i) {
+        app->bg_ui_atlas[i] = bind_group_create(app->g, &(BindGroupDesc){
+            .name     = "ui_atlas",
+            .images   = { [7] = SUB(app->as.atlas_img) },
+            .samplers = { [0] = app->samp_lin, [1] = app->samp_rep },
+            .ubo      = RANGE_AT(app->frame_bufs[i], FD_OFF, FD_SIZE_ALN),
+        });
+        app->bg_ui_font[i] = bind_group_create(app->g, &(BindGroupDesc){
+            .name     = "ui_font",
+            .images   = { [7] = SUB(app->as.font_img) },
+            .samplers = { [0] = app->samp_lin, [1] = app->samp_rep },
+            .ubo      = RANGE_AT(app->frame_bufs[i], FD_OFF, FD_SIZE_ALN),
+        });
+    }
+    rebuild_scene_bind_groups(app, 0u, 1u, 2u, 3u);
     app->mode = MODE_TITLE;
     app->last_t = now_s();
     app->built = true;
@@ -6171,6 +6258,7 @@ static void draw_frame(App *app) {
             .name = "bloom", .width = MU_MAX(app->rt_w >> 2, 1u), .height = MU_MAX(app->rt_h >> 2, 1u),
             .mips = 1u, .format = FMT_RGBA8_SRGB, .usage = IMG_ATTACH | IMG_SAMPLED,
         });
+        rebuild_rt_bind_groups(app);
     }
     world_upload_wake(app->g, &app->world, dt, false);
     double t_wake_end = now_s();
@@ -6395,10 +6483,15 @@ static void draw_frame(App *app) {
         }
     }
 
-    Range ubo_fd    = RANGE_AT(fbuf, FD_OFF, FD_SIZE_ALN);
     Range sp_vtx    = RANGE_AT(fbuf, SP_OFF, MU_MAX(sp_uit1, 1u) * 4u * sizeof(SpriteVert));
     Range bl_vtx    = RANGE_AT(fbuf, BL_OFF, MU_MAX(bv_cnt, 1u) * sizeof(BlobVert));
     Range qidx_rng  = RANGE_AT(app->quad_idx_buf, 0, MAX_SPRITES * 6u * sizeof(uint16_t));
+
+    if (!app->bg_scene_ready ||
+        app->bg_chunks[0] != s0 || app->bg_chunks[1] != s1 ||
+        app->bg_chunks[2] != s2 || app->bg_chunks[3] != s3) {
+        rebuild_scene_bind_groups(app, s0, s1, s2, s3);
+    }
 
     typedef struct ALIGNAS(16) MobilePush {
         float    extra[4];
@@ -6429,43 +6522,37 @@ static void draw_frame(App *app) {
     FgBuffer fg_qidx  = fg_buf(app->fg, app->quad_idx_buf);
     FgImage  fg_swap  = fg_swapchain(app->fg, frame_image(app->g));
 
-    // ---- PASS 1: SCENE (0.65x balanced mobile resolution) ----
-    FG_PASS(app->fg, p, .name = "scene", .pipe = app->pipe_sky, .state = app->st_opaque,
+    // ---- PASS 1: SCENE ----
+    FG_PASS(app->fg, p, .name = "scene", .pipe = app->pipe_sky,
             .colors  = { rt_clear(fg_col, 0, 0, 0, 1) },
             .images  = { tex(fg_sdf0), tex(fg_sdf1), tex(fg_sdf2), tex(fg_sdf3),
                          tex(fg_pal), tex(fg_paper), tex(fg_marks), tex(fg_atlas) },
             .buffers = { ubo_stages(fg_fbuf, STAGE_FRAGMENT),
                          { .buffer = fg_fbuf, .access = FG_READ_VERTEX, .stages = STAGE_VERTEX_INPUT },
                          { .buffer = fg_qidx, .access = FG_READ_INDEX,  .stages = STAGE_VERTEX_INPUT } }) {
-        bind_uniform_buffer(p, ubo_fd);
-        fg_bind_sampler_at(p, 0, app->samp_lin);
-        fg_bind_sampler_at(p, 1, app->samp_rep);
-        fg_bind_tex_at(app->fg, p, 0, fg_paper);
-        fg_bind_tex_at(app->fg, p, 1, fg_sdf0);
-        fg_bind_tex_at(app->fg, p, 2, fg_sdf1);
-        fg_bind_tex_at(app->fg, p, 3, fg_sdf2);
-        fg_bind_tex_at(app->fg, p, 4, fg_sdf3);
-        fg_bind_tex_at(app->fg, p, 5, fg_pal);
-        fg_bind_tex_at(app->fg, p, 7, fg_marks);
+        BindGroup bg_marks = app->bg_scene_marks[slot];
+        BindGroup bg_atlas = app->bg_scene_atlas[slot];
 
+        fg_bind_group(p, bg_marks, 0u);
         draw_push(p, base_mp, 3, 1);
 
-        set_state(p, app->st_premul);
         bind_pipe(p, app->pipe_back);
         draw_push(p, base_mp, 3, 1);
 
         if (sp_bg1 > sp_bg0 || sp_play1 > sp_play0 || face_cnt > 0 || sp_fg1 > sp_fg0)
             bind_index_buffer(p, qidx_rng, INDEX_U16);
 
-        if (sp_bg1 > sp_bg0 || sp_play1 > sp_play0 || face_cnt > 0)
-            fg_bind_tex_at(app->fg, p, 7, fg_atlas);
+        bool atlas_bound = false;
+        if (sp_bg1 > sp_bg0 || sp_play1 > sp_play0 || face_cnt > 0) {
+            fg_bind_group(p, bg_atlas, 0u);
+            atlas_bound = true;
+        }
 
         bool sp_vtx_bound = false;
         if (sp_bg1 > sp_bg0) {
             MobilePush p_bg = base_mp; p_bg.extra[0] = 0.55f;
             bind_vertex_buffers(p, sp_vtx, RANGE_NIL);
             sp_vtx_bound = true;
-            set_state(p, app->st_premul);
             bind_pipe(p, app->pipe_sprite);
             draw_indexed(p, BYTE_SPAN(p_bg), (sp_bg1 - sp_bg0) * 6u, 1u, sp_bg0 * 6u, 0);
         }
@@ -6473,7 +6560,6 @@ static void draw_frame(App *app) {
         if (sp_play1 > sp_play0) {
             MobilePush p_pl = base_mp; p_pl.extra[0] = 1.0f;
             if (!sp_vtx_bound) { bind_vertex_buffers(p, sp_vtx, RANGE_NIL); sp_vtx_bound = true; }
-            set_state(p, app->st_premul);
             bind_pipe(p, app->pipe_sprite);
             draw_indexed(p, BYTE_SPAN(p_pl), (sp_play1 - sp_play0) * 6u, 1u, sp_play0 * 6u, 0);
         }
@@ -6481,7 +6567,6 @@ static void draw_frame(App *app) {
         if (bv_cnt > 0) {
             bind_vertex_buffers(p, bl_vtx, RANGE_NIL);
             sp_vtx_bound = false;
-            set_state(p, app->st_premul);
             bind_pipe(p, app->pipe_blob);
             draw_push(p, base_mp, bv_cnt, 1);
         }
@@ -6489,27 +6574,23 @@ static void draw_frame(App *app) {
         if (face_cnt > 0) {
             MobilePush p_fc = base_mp; p_fc.extra[0] = 1.0f;
             if (!sp_vtx_bound) { bind_vertex_buffers(p, sp_vtx, RANGE_NIL); sp_vtx_bound = true; }
-            set_state(p, app->st_premul);
             bind_pipe(p, app->pipe_sprite);
             draw_indexed(p, BYTE_SPAN(p_fc), face_cnt * 6u, 1u, sp_play1 * 6u, 0);
         }
 
         if (wc > 0) {
-            set_state(p, app->st_premul);
             bind_pipe(p, app->pipe_water);
             draw_push(p, base_mp, 3, 1);
         }
 
-        fg_bind_tex_at(app->fg, p, 7, fg_marks);
-        set_state(p, app->st_premul);
+        if (atlas_bound) fg_bind_group(p, bg_marks, 0u);
         bind_pipe(p, app->pipe_terrain);
         draw_push(p, base_mp, 3, 1);
 
         if (sp_fg1 > sp_fg0) {
             MobilePush p_fg = base_mp; p_fg.extra[0] = 1.28f;
-            fg_bind_tex_at(app->fg, p, 7, fg_atlas);
+            fg_bind_group(p, bg_atlas, 0u);
             if (!sp_vtx_bound) bind_vertex_buffers(p, sp_vtx, RANGE_NIL);
-            set_state(p, app->st_premul);
             bind_pipe(p, app->pipe_sprite);
             draw_indexed(p, BYTE_SPAN(p_fg), (sp_fg1 - sp_fg0) * 6u, 1u, sp_fg0 * 6u, 0);
         }
@@ -6521,11 +6602,10 @@ static void draw_frame(App *app) {
     bp.extra[1] = 1.0f / (float)app->rt_h;
     bp.extra[2] = 0.80f;
     bp.extra[3] = 0.35f;
-    FG_PASS(app->fg, p, .name = "bloom_pre", .pipe = app->pipe_prefilter, .state = app->st_opaque,
+    FG_PASS(app->fg, p, .name = "bloom_pre", .pipe = app->pipe_prefilter,
             .colors = { rt_clear(fg_bloom, 0, 0, 0, 1) },
             .images = { tex(fg_col) }) {
-        fg_bind_tex_at(app->fg, p, 0, fg_col);
-        fg_bind_sampler_at(p, 0, app->samp_lin);
+        fg_bind_group(p, app->bg_bloom_pre, 0u);
         draw_push(p, bp, 3, 1);
     }
 
@@ -6537,35 +6617,28 @@ static void draw_frame(App *app) {
     MobilePush cp = base_mp;
     cp.extra[0] = 0.30f; cp.extra[1] = bw_inv; cp.extra[2] = bh_inv; cp.extra[3] = 0.0f;
     cp.u2 = is_srgb;
-    FG_PASS(app->fg, p, .name = "composite", .pipe = app->pipe_comp, .state = app->st_opaque,
+    FG_PASS(app->fg, p, .name = "composite", .pipe = app->pipe_comp,
             .colors  = { rt_write(fg_swap) },
             .images  = { tex(fg_col), tex(fg_bloom), tex(fg_atlas), tex(fg_font) },
             .buffers = { ubo_stages(fg_fbuf, STAGE_FRAGMENT),
                          { .buffer = fg_fbuf, .access = FG_READ_VERTEX, .stages = STAGE_VERTEX_INPUT },
                          { .buffer = fg_qidx, .access = FG_READ_INDEX,  .stages = STAGE_VERTEX_INPUT } }) {
-        bind_uniform_buffer(p, ubo_fd);
-        fg_bind_sampler_at(p, 0, app->samp_lin);
-        fg_bind_sampler_at(p, 1, app->samp_rep);
-        fg_bind_tex_at(app->fg, p, 0, fg_col);
-        fg_bind_tex_at(app->fg, p, 1, fg_bloom);
+        fg_bind_group(p, app->bg_comp[slot], 0u);
         draw_push(p, cp, 3, 1);
 
         if (sp_uis1 > sp_uis0 || sp_uit1 > sp_uit0) {
+            bind_pipe(p, app->pipe_sprite_comp);
             bind_vertex_buffers(p, sp_vtx, RANGE_NIL);
             bind_index_buffer(p, qidx_rng, INDEX_U16);
         }
         if (sp_uis1 > sp_uis0) {
             MobilePush up = base_mp; up.u0 = 1u; up.u1 = 0u;
-            fg_bind_tex_at(app->fg, p, 7, fg_atlas);
-            set_state(p, app->st_premul);
-            bind_pipe(p, app->pipe_sprite);
+            fg_bind_group(p, app->bg_ui_atlas[slot], 0u);
             draw_indexed(p, BYTE_SPAN(up), (sp_uis1 - sp_uis0) * 6u, 1u, sp_uis0 * 6u, 0);
         }
         if (sp_uit1 > sp_uit0) {
             MobilePush up = base_mp; up.u0 = 1u; up.u1 = 1u;
-            fg_bind_tex_at(app->fg, p, 7, fg_font);
-            set_state(p, app->st_premul);
-            bind_pipe(p, app->pipe_sprite);
+            fg_bind_group(p, app->bg_ui_font[slot], 0u);
             draw_indexed(p, BYTE_SPAN(up), (sp_uit1 - sp_uit0) * 6u, 1u, sp_uit0 * 6u, 0);
         }
     }
@@ -6581,52 +6654,37 @@ static void draw_frame(App *app) {
         double ts;
 
         ts = now_s(); fg_begin(app->fg);
-        FG_PASS(app->fg, p, .name = "t_sky", .pipe = app->pipe_sky, .state = app->st_opaque,
+        FG_PASS(app->fg, p, .name = "t_sky", .pipe = app->pipe_sky,
                 .colors = { rt_clear(fg_import(app->fg, app->color_rt), 0, 0, 0, 1) },
                 .images = { tex(fg_import(app->fg, app->world.sdf_chunks[s0])), tex(fg_import(app->fg, app->world.sdf_chunks[s1])),
                             tex(fg_import(app->fg, app->world.sdf_chunks[s2])), tex(fg_import(app->fg, app->world.sdf_chunks[s3])),
                             tex(fg_import(app->fg, app->as.paper_img)) },
                 .buffers = { ubo_stages(fg_buf(app->fg, fbuf), STAGE_FRAGMENT) }) {
-            bind_uniform_buffer(p, ubo_fd);
-            fg_bind_sampler_at(p, 0, app->samp_lin); fg_bind_sampler_at(p, 1, app->samp_rep);
-            fg_bind_tex_at(app->fg, p, 0, fg_import(app->fg, app->as.paper_img));
-            fg_bind_tex_at(app->fg, p, 1, fg_import(app->fg, app->world.sdf_chunks[s0]));
-            fg_bind_tex_at(app->fg, p, 2, fg_import(app->fg, app->world.sdf_chunks[s1]));
-            fg_bind_tex_at(app->fg, p, 3, fg_import(app->fg, app->world.sdf_chunks[s2]));
-            fg_bind_tex_at(app->fg, p, 4, fg_import(app->fg, app->world.sdf_chunks[s3]));
+            fg_bind_group(p, app->bg_scene_marks[slot], 0u);
             draw_push(p, base_mp, 3, 1);
         }
         fg_execute(app->fg, NULL); gpu_wait_idle(app->g); d_sky = (now_s() - ts) * 1000.0;
 
         ts = now_s(); fg_begin(app->fg);
-        FG_PASS(app->fg, p, .name = "t_back", .pipe = app->pipe_back, .state = app->st_premul,
+        FG_PASS(app->fg, p, .name = "t_back", .pipe = app->pipe_back,
                 .colors = { rt_load(fg_import(app->fg, app->color_rt)) },
                 .images = { tex(fg_import(app->fg, app->world.sdf_chunks[s0])), tex(fg_import(app->fg, app->world.sdf_chunks[s1])),
                             tex(fg_import(app->fg, app->world.sdf_chunks[s2])), tex(fg_import(app->fg, app->world.sdf_chunks[s3])),
                             tex(fg_import(app->fg, app->as.paper_img)), tex(fg_import(app->fg, app->world.pal_tex)) },
                 .buffers = { ubo_stages(fg_buf(app->fg, fbuf), STAGE_FRAGMENT) }) {
-            bind_uniform_buffer(p, ubo_fd);
-            fg_bind_sampler_at(p, 0, app->samp_lin); fg_bind_sampler_at(p, 1, app->samp_rep);
-            fg_bind_tex_at(app->fg, p, 0, fg_import(app->fg, app->as.paper_img));
-            fg_bind_tex_at(app->fg, p, 1, fg_import(app->fg, app->world.sdf_chunks[s0]));
-            fg_bind_tex_at(app->fg, p, 2, fg_import(app->fg, app->world.sdf_chunks[s1]));
-            fg_bind_tex_at(app->fg, p, 3, fg_import(app->fg, app->world.sdf_chunks[s2]));
-            fg_bind_tex_at(app->fg, p, 4, fg_import(app->fg, app->world.sdf_chunks[s3]));
-            fg_bind_tex_at(app->fg, p, 5, fg_import(app->fg, app->world.pal_tex));
+            fg_bind_group(p, app->bg_scene_marks[slot], 0u);
             draw_push(p, base_mp, 3, 1);
         }
         fg_execute(app->fg, NULL); gpu_wait_idle(app->g); d_back = (now_s() - ts) * 1000.0;
 
         ts = now_s(); fg_begin(app->fg);
-        FG_PASS(app->fg, p, .name = "t_sp", .pipe = app->pipe_sprite, .state = app->st_premul,
+        FG_PASS(app->fg, p, .name = "t_sp", .pipe = app->pipe_sprite,
                 .colors = { rt_load(fg_import(app->fg, app->color_rt)) },
                 .images = { tex(fg_import(app->fg, app->as.atlas_img)) },
                 .buffers = { ubo_stages(fg_buf(app->fg, fbuf), STAGE_FRAGMENT),
                              { .buffer = fg_buf(app->fg, fbuf), .access = FG_READ_VERTEX, .stages = STAGE_VERTEX_INPUT },
                              { .buffer = fg_buf(app->fg, app->quad_idx_buf), .access = FG_READ_INDEX, .stages = STAGE_VERTEX_INPUT } }) {
-            bind_uniform_buffer(p, ubo_fd);
-            fg_bind_sampler_at(p, 0, app->samp_lin); fg_bind_sampler_at(p, 1, app->samp_rep);
-            fg_bind_tex_at(app->fg, p, 7, fg_import(app->fg, app->as.atlas_img));
+            fg_bind_group(p, app->bg_scene_atlas[slot], 0u);
             bind_vertex_buffers(p, sp_vtx, RANGE_NIL); bind_index_buffer(p, qidx_rng, INDEX_U16);
             if (sp_fg1 > 0) {
                 MobilePush mp_sp = base_mp; mp_sp.extra[0] = 1.0f;
@@ -6636,77 +6694,57 @@ static void draw_frame(App *app) {
         fg_execute(app->fg, NULL); gpu_wait_idle(app->g); d_sp = (now_s() - ts) * 1000.0;
 
         ts = now_s(); fg_begin(app->fg);
-        FG_PASS(app->fg, p, .name = "t_blb", .pipe = app->pipe_blob, .state = app->st_premul,
+        FG_PASS(app->fg, p, .name = "t_blb", .pipe = app->pipe_blob,
                 .colors = { rt_load(fg_import(app->fg, app->color_rt)) },
                 .images = { tex(fg_import(app->fg, app->as.paper_img)) },
                 .buffers = { ubo_stages(fg_buf(app->fg, fbuf), STAGE_FRAGMENT),
                              { .buffer = fg_buf(app->fg, fbuf), .access = FG_READ_VERTEX, .stages = STAGE_VERTEX_INPUT } }) {
-            bind_uniform_buffer(p, ubo_fd);
-            fg_bind_sampler_at(p, 0, app->samp_lin); fg_bind_sampler_at(p, 1, app->samp_rep);
-            fg_bind_tex_at(app->fg, p, 0, fg_import(app->fg, app->as.paper_img));
+            fg_bind_group(p, app->bg_scene_marks[slot], 0u);
             bind_vertex_buffers(p, bl_vtx, RANGE_NIL);
             if (bv_cnt > 0) draw_push(p, base_mp, bv_cnt, 1);
         }
         fg_execute(app->fg, NULL); gpu_wait_idle(app->g); d_blb = (now_s() - ts) * 1000.0;
 
         ts = now_s(); fg_begin(app->fg);
-        FG_PASS(app->fg, p, .name = "t_wat", .pipe = app->pipe_water, .state = app->st_premul,
+        FG_PASS(app->fg, p, .name = "t_wat", .pipe = app->pipe_water,
                 .colors = { rt_load(fg_import(app->fg, app->color_rt)) },
                 .images = { tex(fg_import(app->fg, app->world.sdf_chunks[s0])), tex(fg_import(app->fg, app->world.sdf_chunks[s1])),
                             tex(fg_import(app->fg, app->world.sdf_chunks[s2])), tex(fg_import(app->fg, app->world.sdf_chunks[s3])),
                             tex(fg_import(app->fg, app->as.paper_img)) },
                 .buffers = { ubo_stages(fg_buf(app->fg, fbuf), STAGE_FRAGMENT) }) {
-            bind_uniform_buffer(p, ubo_fd);
-            fg_bind_sampler_at(p, 0, app->samp_lin); fg_bind_sampler_at(p, 1, app->samp_rep);
-            fg_bind_tex_at(app->fg, p, 0, fg_import(app->fg, app->as.paper_img));
-            fg_bind_tex_at(app->fg, p, 1, fg_import(app->fg, app->world.sdf_chunks[s0]));
-            fg_bind_tex_at(app->fg, p, 2, fg_import(app->fg, app->world.sdf_chunks[s1]));
-            fg_bind_tex_at(app->fg, p, 3, fg_import(app->fg, app->world.sdf_chunks[s2]));
-            fg_bind_tex_at(app->fg, p, 4, fg_import(app->fg, app->world.sdf_chunks[s3]));
+            fg_bind_group(p, app->bg_scene_marks[slot], 0u);
             draw_push(p, base_mp, 3, 1);
         }
         fg_execute(app->fg, NULL); gpu_wait_idle(app->g); d_wat = (now_s() - ts) * 1000.0;
 
         ts = now_s(); fg_begin(app->fg);
-        FG_PASS(app->fg, p, .name = "t_terr", .pipe = app->pipe_terrain, .state = app->st_premul,
+        FG_PASS(app->fg, p, .name = "t_terr", .pipe = app->pipe_terrain,
                 .colors = { rt_load(fg_import(app->fg, app->color_rt)) },
                 .images = { tex(fg_import(app->fg, app->world.sdf_chunks[s0])), tex(fg_import(app->fg, app->world.sdf_chunks[s1])),
                             tex(fg_import(app->fg, app->world.sdf_chunks[s2])), tex(fg_import(app->fg, app->world.sdf_chunks[s3])),
                             tex(fg_import(app->fg, app->world.pal_tex)),
                             tex(fg_import(app->fg, app->as.paper_img)), tex(fg_import(app->fg, app->as.marks_img)) },
                 .buffers = { ubo_stages(fg_buf(app->fg, fbuf), STAGE_FRAGMENT) }) {
-            bind_uniform_buffer(p, ubo_fd);
-            fg_bind_sampler_at(p, 0, app->samp_lin); fg_bind_sampler_at(p, 1, app->samp_rep);
-            fg_bind_tex_at(app->fg, p, 0, fg_import(app->fg, app->as.paper_img));
-            fg_bind_tex_at(app->fg, p, 1, fg_import(app->fg, app->world.sdf_chunks[s0]));
-            fg_bind_tex_at(app->fg, p, 2, fg_import(app->fg, app->world.sdf_chunks[s1]));
-            fg_bind_tex_at(app->fg, p, 3, fg_import(app->fg, app->world.sdf_chunks[s2]));
-            fg_bind_tex_at(app->fg, p, 4, fg_import(app->fg, app->world.sdf_chunks[s3]));
-            fg_bind_tex_at(app->fg, p, 5, fg_import(app->fg, app->world.pal_tex));
-            fg_bind_tex_at(app->fg, p, 7, fg_import(app->fg, app->as.marks_img));
+            fg_bind_group(p, app->bg_scene_marks[slot], 0u);
             draw_push(p, base_mp, 3, 1);
         }
         fg_execute(app->fg, NULL); gpu_wait_idle(app->g); d_terr = (now_s() - ts) * 1000.0;
 
         ts = now_s(); fg_begin(app->fg);
-        FG_PASS(app->fg, p, .name = "t_pre", .pipe = app->pipe_prefilter, .state = app->st_opaque,
+        FG_PASS(app->fg, p, .name = "t_pre", .pipe = app->pipe_prefilter,
                 .colors = { rt_clear(fg_import(app->fg, app->bloom_rt), 0, 0, 0, 1) },
                 .images = { tex(fg_import(app->fg, app->color_rt)) }) {
-            fg_bind_tex_at(app->fg, p, 0, fg_import(app->fg, app->color_rt));
-            fg_bind_sampler_at(p, 0, app->samp_lin);
+            fg_bind_group(p, app->bg_bloom_pre, 0u);
             draw_push(p, bp, 3, 1);
         }
         fg_execute(app->fg, NULL); gpu_wait_idle(app->g); d_pre = (now_s() - ts) * 1000.0;
 
         ts = now_s(); fg_begin(app->fg);
-        FG_PASS(app->fg, p, .name = "t_cmp", .pipe = app->pipe_comp, .state = app->st_opaque,
+        FG_PASS(app->fg, p, .name = "t_cmp", .pipe = app->pipe_comp,
                 .colors = { rt_write(fg_swapchain(app->fg, frame_image(app->g))) },
                 .images = { tex(fg_import(app->fg, app->color_rt)), tex(fg_import(app->fg, app->bloom_rt)) },
                 .buffers = { ubo_stages(fg_buf(app->fg, fbuf), STAGE_FRAGMENT) }) {
-            bind_uniform_buffer(p, ubo_fd);
-            fg_bind_sampler_at(p, 0, app->samp_lin); fg_bind_sampler_at(p, 1, app->samp_rep);
-            fg_bind_tex_at(app->fg, p, 0, fg_import(app->fg, app->color_rt));
-            fg_bind_tex_at(app->fg, p, 1, fg_import(app->fg, app->bloom_rt));
+            fg_bind_group(p, app->bg_comp[slot], 0u);
             draw_push(p, cp, 3, 1);
         }
         fg_execute(app->fg, NULL); gpu_wait_idle(app->g); d_cmp = (now_s() - ts) * 1000.0;

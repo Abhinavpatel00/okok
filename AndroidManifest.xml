@@ -5,8 +5,9 @@
     android:versionName="1.0">
 
     <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="35" />
+    <!-- 0x400000 == Vulkan 1.0.0 (VK_MAKE_VERSION(1,0,0)). -->
     <uses-feature android:name="android.hardware.vulkan.version"
-        android:version="0x400003" android:required="false" />
+        android:version="0x400000" android:required="true" />
 
     <application
         android:label="Dawnlings"

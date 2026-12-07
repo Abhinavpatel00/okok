@@ -11,14 +11,16 @@ GLUE="$NDK/sources/android/native_app_glue/android_native_app_glue.c"
 MUGFX=${MUGFX:-../mugfx}
 SLANGC=${SLANGC:-/home/lk/.local/bin/slangc}
 OUT=build/apk
-ABI=${ABI:-arm64-v8a}
+# Default to both 64-bit and 32-bit so Android 11+ phones of either kind install.
+# Override with e.g. ABI=arm64-v8a ./build_apk.sh
+ABIS=${ABI:-"arm64-v8a armeabi-v7a"}
 API=30
 
 echo "== 1/4 shaders (slangc -> SPIR-V -> spirv.h)"
 mkdir -p "$OUT/spv"
 ENTRIES="vs_screen fs_sky fs_back fs_terrain fs_water vs_sprite fs_sprite vs_blob fs_blob fs_bloom_prefilter fs_bloom_down fs_bloom_up fs_composite"
 for e in $ENTRIES; do
-    "$SLANGC" shaders/dawn_mobile.slang -target spirv -profile spirv_1_3 -O2 -fp-mode fast -fvk-use-entrypoint-name -entry "$e" -o "$OUT/spv/$e.spv"
+    "$SLANGC" shaders/dawn_mobile.slang -target spirv -profile spirv_1_0 -O2 -fp-mode fast -fvk-use-entrypoint-name -entry "$e" -o "$OUT/spv/$e.spv"
 done
 python3 - "$OUT" $ENTRIES <<'PY'
 import os, sys
@@ -45,19 +47,30 @@ if [ "${DAWN_PROFILE:-0}" = "1" ]; then
     CFLAGS="$CFLAGS -DDAWN_PROFILE"
 fi
 INC="-Isrc -Iexternal -I$OUT -I$MUGFX/mobile -I$(dirname "$GLUE") -I$MUGFX/desktop/external/vulkan/include -I$MUGFX/mu_lib"
-LDFLAGS="-Wl,--no-undefined -Wl,--fatal-warnings -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
+LDFLAGS="-Wl,--no-undefined -Wl,--fatal-warnings"
 
-CC="$TC/aarch64-linux-android${API}-clang"
 rm -rf "$OUT/lib" "$OUT/assets" build/obj_apk
-mkdir -p "$OUT/lib/$ABI" "$OUT/assets/art" build/obj_apk
+mkdir -p "$OUT/assets/art"
 
-for f in src/dawnlings.c "$MUGFX/mobile/vk_mobile.c" "$MUGFX/mobile/fg_mobile.c"; do
-    $CC $CFLAGS $INC -c -o "build/obj_apk/$(basename "$f" .c).o" "$f"
+for ABI in $ABIS; do
+    case "$ABI" in
+        arm64-v8a)   CC="$TC/aarch64-linux-android${API}-clang"; MAXPAGE=16384 ;;
+        armeabi-v7a) CC="$TC/armv7a-linux-androideabi${API}-clang"; MAXPAGE=4096 ;;
+        *) echo "unknown ABI: $ABI" >&2; exit 1 ;;
+    esac
+
+    OBJ="build/obj_apk/$ABI"
+    mkdir -p "$OBJ" "$OUT/lib/$ABI"
+
+    for f in src/dawnlings.c "$MUGFX/mobile/vk_mobile.c" "$MUGFX/mobile/fg_mobile.c"; do
+        $CC $CFLAGS $INC -c -o "$OBJ/$(basename "$f" .c).o" "$f"
+    done
+    $CC -std=c11 -O2 -fPIC -I"$(dirname "$GLUE")" -c -o "$OBJ/glue.o" "$GLUE"
+    $CC -shared $LDFLAGS -Wl,-z,max-page-size=$MAXPAGE -Wl,-z,common-page-size=$MAXPAGE \
+        -o "$OUT/lib/$ABI/libdawnlings.so" "$OBJ"/*.o \
+        -lm -landroid -llog -lvulkan -ldl -u ANativeActivity_onCreate
+    echo "   $ABI: $(du -h "$OUT/lib/$ABI/libdawnlings.so" | cut -f1)"
 done
-$CC -std=c11 -O2 -fPIC -I"$(dirname "$GLUE")" -c -o build/obj_apk/glue.o "$GLUE"
-$CC -shared $LDFLAGS -o "$OUT/lib/$ABI/libdawnlings.so" build/obj_apk/*.o \
-    -lm -landroid -llog -lvulkan -ldl -u ANativeActivity_onCreate
-echo "   $ABI: $(du -h "$OUT/lib/$ABI/libdawnlings.so" | cut -f1)"
 
 echo "== 3/4 assets + package"
 cp art/atlas.ktx2 art/paper.ktx2 art/marks.ktx2 art/font.ktx2 \
@@ -79,5 +92,7 @@ if [ ! -f "$KS" ]; then
         -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
 fi
 "$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android \
-    --ks-key-alias androiddebugkey --out dawnlings.apk "$OUT/aligned.apk"
+    --ks-key-alias androiddebugkey \
+    --v2-signing-enabled true --v3-signing-enabled true \
+    --out dawnlings.apk "$OUT/aligned.apk"
 echo "built: $(pwd)/dawnlings.apk ($(du -h dawnlings.apk | cut -f1))"
