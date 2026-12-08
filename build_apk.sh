@@ -62,7 +62,7 @@ for ABI in $ABIS; do
     OBJ="build/obj_apk/$ABI"
     mkdir -p "$OBJ" "$OUT/lib/$ABI"
 
-    for f in src/dawnlings.c "$MUGFX/mobile/vk_mobile.c" "$MUGFX/mobile/fg_mobile.c"; do
+    for f in src/dawnlings.c src/mobile.c "$MUGFX/mobile/vk_mobile.c" "$MUGFX/mobile/fg_mobile.c"; do
         $CC $CFLAGS $INC -c -o "$OBJ/$(basename "$f" .c).o" "$f"
     done
     $CC -std=c11 -O2 -fPIC -I"$(dirname "$GLUE")" -c -o "$OBJ/glue.o" "$GLUE"

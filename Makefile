@@ -24,7 +24,7 @@ PLATFORM_FLAGS :=
 endif
 GLFW_OBJ := $(GLFW_SRC:%=build/glfw/%.o)
 
-GAME_SRC := dawnlings
+GAME_SRC := dawnlings desktop
 GAME_OBJ := $(GAME_SRC:%=build/%.o)
 OBJS     := $(GAME_OBJ) build/platform.o build/vk.o build/fg.o build/mu.o $(GLFW_OBJ)
 
