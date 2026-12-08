@@ -39,13 +39,13 @@ typedef struct ALIGNAS(16) SpriteVert {
     float fx[4];
 } SpriteVert;
 
-#define FD_SIZE_ALN         1024u
-#define SP_SIZE_ALN         (((uint32_t)(MAX_SPRITES * 4u * sizeof(SpriteVert)) + 255u) & ~255u)
-#define BL_SIZE_ALN         (((uint32_t)(MAX_BLOB_VERTS * sizeof(BlobVert)) + 255u) & ~255u)
-#define FD_OFF              0u
-#define SP_OFF              FD_SIZE_ALN
-#define BL_OFF              (SP_OFF + SP_SIZE_ALN)
-#define FRAME_SLOT_SZ       (BL_OFF + BL_SIZE_ALN)
+#define FD_SIZE_ALN   1024u
+#define SP_SIZE_ALN   (((uint32_t)(MAX_SPRITES * 4u * sizeof(SpriteVert)) + 255u) & ~255u)
+#define BL_SIZE_ALN   (((uint32_t)(MAX_BLOB_VERTS * sizeof(BlobVert)) + 255u) & ~255u)
+#define FD_OFF        0u
+#define SP_OFF        FD_SIZE_ALN
+#define BL_OFF        (SP_OFF + SP_SIZE_ALN)
+#define FRAME_SLOT_SZ (BL_OFF + BL_SIZE_ALN)
 
 // Render-scale policy for the mobile GPU (Mali-G52 class). The output buffer is
 // scaled once at startup; the offscreen scene resolution adapts at runtime.
